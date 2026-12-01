@@ -486,13 +486,20 @@
   /* ---------- Google Sheets backup ---------- */
   async function backupToGoogle() {
     try {
+      let backupId = localStorage.getItem('sur-backup-id');
+      if (!backupId) {
+        backupId = 'user-backup-' + uid();
+        localStorage.setItem('sur-backup-id', backupId);
+      }
+
       const backupData = {
-        id: 'user-backup-' + (localStorage.getItem('sur-backup-id') || Date.now()),
+        id: backupId,
         user_data: JSON.stringify({
           customStutis: S.customStutis,
           deletedSeedIds: S.deletedSeedIds,
           settings: S.settings,
           path: S.path,
+          pos: S.pos,
           backupDate: new Date().toISOString()
         }),
         is_backup: true
@@ -504,10 +511,9 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(backupData)
       });
-      
-      localStorage.setItem('sur-backup-id', backupData.id);
-      console.log('Backup sent to Google Sheets (no-cors mode)');
-      return true;
+
+      // no-cors responses are opaque, so a resolved fetch does not confirm a write.
+      return response.type === 'opaque' ? null : response.ok;
     } catch (e) {
       console.error('Backup error:', e);
       return false;
@@ -535,12 +541,39 @@
         toast('Backup not found in Google Sheets');
         return false;
       }
-      
-      const userData = JSON.parse(backup.user_data);
-      S.customStutis = userData.customStutis || [];
-      S.deletedSeedIds = userData.deletedSeedIds || [];
-      S.settings = userData.settings || S.settings;
-      S.path = userData.path || [];
+
+      const userData = typeof backup.user_data === 'string'
+        ? JSON.parse(backup.user_data)
+        : backup.user_data;
+      if (!userData || typeof userData !== 'object' || Array.isArray(userData)) {
+        throw new Error('Backup data is invalid');
+      }
+      const customStutis = userData.customStutis ?? [];
+      const deletedSeedIds = userData.deletedSeedIds ?? [];
+      const path = userData.path ?? [];
+      const settings = userData.settings ?? {};
+      if (!Array.isArray(customStutis) || !Array.isArray(deletedSeedIds)
+        || customStutis.some(stuti => !stuti || typeof stuti !== 'object' || typeof stuti.id !== 'string')
+        || deletedSeedIds.some(id => typeof id !== 'string')
+        || !Array.isArray(path) || path.some(step => !step || !['collection', 'stuti'].includes(step.type)
+          || typeof step.id !== 'string')
+        || !settings || typeof settings !== 'object' || Array.isArray(settings)) {
+        throw new Error('Backup data is incomplete or invalid');
+      }
+
+      const oldCustomIds = new Set(S.customStutis.map(stuti => stuti.id));
+      S.customStutis = customStutis;
+      S.deletedSeedIds = deletedSeedIds;
+      S.settings = Object.assign(fresh().settings, settings);
+      S.path = path;
+      S.pos = userData.pos || null;
+
+      const restoredStutis = new Map(S.stutis
+        .filter(stuti => !oldCustomIds.has(stuti.id) && !S.deletedSeedIds.includes(stuti.id))
+        .map(stuti => [stuti.id, stuti]));
+      S.customStutis.forEach(stuti => restoredStutis.set(stuti.id, stuti));
+      S.stutis = Array.from(restoredStutis.values());
+      cleanPath();
       
       saveLocal();
       toast('Restored from Google Sheets!');
@@ -662,11 +695,10 @@
           pages: rec.pages
         })
       });
-      console.log('Sent to Google Sheets (no-cors mode)');
-      return true;
+      // no-cors responses are opaque, so a resolved fetch does not confirm a write.
+      return response.type === 'opaque' ? null : response.ok;
     } catch (e) {
       console.error('Save to cloud failed:', e);
-      toast('Cloud save failed - saving locally instead');
       return false;
     }
   }
@@ -976,6 +1008,16 @@
     }
     document.body.classList.add('reading');
     let qi = 0, pi = 0, done = false;
+    if (!single && params.get('resume') === '1' && S.pos && typeof S.pos === 'object') {
+      const savedQueueIndex = Number.isInteger(S.pos.qi) && queue[S.pos.qi]?.id === S.pos.sid
+        ? S.pos.qi
+        : queue.findIndex(stuti => stuti.id === S.pos.sid);
+      if (savedQueueIndex >= 0) {
+        qi = savedQueueIndex;
+        const savedPageIndex = Number.isInteger(S.pos.pi) ? S.pos.pi : 0;
+        pi = Math.max(0, Math.min(savedPageIndex, queue[qi].pages.length - 1));
+      }
+    }
     const total = queue.reduce((a, s) => a + s.pages.length, 0);
 
     const titleEl = h('div', { class: 'ttl' });
@@ -1026,6 +1068,10 @@
     function draw() {
       stage.replaceChildren();
       if (done) {
+        if (!single) {
+          S.pos = null;
+          saveLocal();
+        }
         stage.append(h('div', { class: 'done' }, h('h2', { text: t('completed') }),
           h('div', { class: 'row', style: 'justify-content:center' },
             btn(t('startAgain'), () => { qi = 0; pi = 0; done = false; draw(); }, 'primary'),
@@ -1036,6 +1082,10 @@
         return;
       }
       const st = queue[qi], pg = st.pages[pi];
+      if (!single) {
+        S.pos = { sid: st.id, qi, pi };
+        saveLocal();
+      }
       const collections = collectionsOf(st);
       titleEl.textContent = translateDisplay(st.title);
       subEl.textContent = `${collections.length ? collections.map((c) => translateDisplay(c.name)).join(', ') + ' · ' : ''}${t('stuti')} ${qi + 1} ${t('of')} ${queue.length}`;
@@ -1478,10 +1528,12 @@
         toast('Saved privately on this device!');
       } else {
         // For public stutis, save to cloud and also to local collection
-        const cloudSuccess = await saveToCloud(rec);
-        if (cloudSuccess) {
+        const cloudResult = await saveToCloud(rec);
+        if (cloudResult === true) {
           await fetchCloudStutis();
           toast(`Published to Cloud by ${rec.authorName}!`);
+        } else if (cloudResult === null) {
+          toast('Publish request sent; the cloud write could not be confirmed.');
         } else {
           // Fallback to local storage if cloud fails
           toast('Cloud save failed - saving locally only');
