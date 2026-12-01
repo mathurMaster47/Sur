@@ -89,7 +89,7 @@
       settings: 'Settings',
       createCollection: '+ Collection',
       enterCollectionName: 'Enter collection name',
-      wholeCollection: '+ Whole collection',
+      wholeCollection: 'Add all',
       wholeCollectionDesc: 'Whole collection · {} stutis',
       pages: 'page',
       pages_plural: 'pages',
@@ -100,6 +100,9 @@
       of: 'of',
       home: 'Home',
       libraryTitle: 'Library',
+      moveUp: 'Move up',
+      moveDown: 'Move down',
+      removeFromSequence: 'Remove',
       selectTitle: 'Select what to read',
       addTitle: 'Add new stuti',
       editTitle: 'Edit stuti',
@@ -107,6 +110,7 @@
       pageLabel: 'Page',
       resume: 'Continue',
       appearance: 'Appearance',
+      seeAllPrayers: 'See all prayers',
       adminMode: 'Admin mode',
       adminPassword: 'Enter admin password',
       adminUnlocked: 'Admin mode is unlocked for this tab.',
@@ -191,7 +195,7 @@
       settings: 'सेटिंग्स',
       createCollection: '+ संग्रह',
       enterCollectionName: 'संग्रह का नाम दर्ज करें',
-      wholeCollection: '+ पूरा संग्रह',
+      wholeCollection: 'सब जोड़ें',
       wholeCollectionDesc: 'पूरा संग्रह · {} स्तुतियाँ',
       pages: 'पेज',
       pages_plural: 'पेज',
@@ -202,6 +206,9 @@
       of: 'में से',
       home: 'होम',
       libraryTitle: 'लाइब्रेरी',
+      moveUp: 'ऊपर करें',
+      moveDown: 'नीचे करें',
+      removeFromSequence: 'हटाएँ',
       selectTitle: 'पढ़ने के लिए चुनें',
       addTitle: 'नई स्तुति जोड़ें',
       editTitle: 'स्तुति संपादित करें',
@@ -209,6 +216,7 @@
       pageLabel: 'पेज',
       resume: 'जारी रखें',
       appearance: 'दिखावट',
+      seeAllPrayers: 'सभी स्तुतियाँ देखें',
       adminMode: 'व्यवस्थापक मोड',
       adminPassword: 'व्यवस्थापक पासवर्ड दर्ज करें',
       adminUnlocked: 'इस टैब के लिए व्यवस्थापक मोड खुला है।',
@@ -796,11 +804,14 @@
 
   function renderLangToggle() {
     return h('div', { class: 'lang-toggle' },
-      h('button', { class: 'btn small ghost', type: 'button', onclick: () => {
+      h('button', { class: 'btn small ghost', type: 'button',
+        title: S.settings.uiLang === 'en' ? 'Switch to Hindi' : 'Switch to English',
+        'aria-label': S.settings.uiLang === 'en' ? 'Switch language to Hindi' : 'Switch language to English',
+        onclick: () => {
         S.settings.uiLang = S.settings.uiLang === 'en' ? 'hi' : 'en';
         saveLocal();
         window.location.reload();
-      }, text: S.settings.uiLang === 'en' ? 'अ' : 'A', title: S.settings.uiLang === 'en' ? 'Switch to Hindi (हिन्दी)' : 'Switch to English' }));
+      }, text: S.settings.uiLang === 'en' ? 'हिन्दी' : 'English' }));
   }
 
   /* ---------- router ---------- */
@@ -842,7 +853,10 @@
     document.querySelectorAll('#nav a').forEach((a) => {
       const r = a.dataset.route;
       if (navTitles[r]) a.textContent = navTitles[r];
-      a.classList.toggle('on', r === path || (r === '/add' && path.startsWith('/edit')) || (r === '/' && path === '/path'));
+      const current = r === path || (r === '/add' && path.startsWith('/edit')) || (r === '/' && path === '/path');
+      a.classList.toggle('on', current);
+      if (current) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
   }
@@ -883,16 +897,18 @@
             h('button', { class: 'btn small', type: 'button', text: t('wholeCollection'), disabled: !items.length,
               onclick: () => addStep('collection', CLOUD_COLLECTION_ID) }))));
       if (!items.length) {
-        libraryBox.append(h('p', { class: 'muted', text: t('noStutis') }));
+        libraryBox.append(h('p', { class: 'muted', text: t('noStutis') }),
+          link(t('libraryTitle'), '#/library', 'primary'));
         return;
       }
-      items.forEach((x) => {
+      items.slice(0, 5).forEach((x) => {
         libraryBox.append(h('div', { class: 'item' },
           h('div', { class: 'name' },
             h('b', { text: translateDisplay(x.title) }),
             h('span', { class: 'muted', text: `${langName(x.lang)} · ${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
-          h('button', { class: 'btn small', type: 'button', text: t('add'), onclick: () => addStep('stuti', x.id) })));
+          h('button', { class: 'btn small', type: 'button', text: t('addToSequence'), onclick: () => addStep('stuti', x.id) })));
       });
+      if (items.length > 5) libraryBox.append(link(t('seeAllPrayers'), '#/library', 'ghost'));
     }
 
     function renderSeq() {
@@ -902,7 +918,8 @@
       const hasPos = S.pos && q.some((x) => x.id === S.pos.sid);
       seqBox.replaceChildren(h('h2', { text: t('buildSur') }));
       if (!S.path.length) {
-        seqBox.append(h('p', { class: 'muted', text: t('nothingYet') }));
+        seqBox.append(h('p', { class: 'muted', text: t('nothingYet') }),
+          link(t('addToSequence'), '#/path', 'primary'));
         return;
       }
       const ol = h('ol', { class: 'steps' });
@@ -911,9 +928,9 @@
         if (!info) return;
         ol.append(h('li', null,
           h('div', { class: 'name' }, h('b', { text: info.name }), h('span', { class: 'muted', text: info.sub || '' })),
-          h('button', { class: 'btn small', type: 'button', text: '▲', disabled: i === 0, onclick: () => move(i, -1) }),
-          h('button', { class: 'btn small', type: 'button', text: '▼', disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
-          h('button', { class: 'btn small danger', type: 'button', text: '✕', onclick: () => { S.path.splice(i, 1); saveLocal(); renderSeq(); } })));
+          h('button', { class: 'btn small', type: 'button', text: t('moveUp'), disabled: i === 0, onclick: () => move(i, -1) }),
+          h('button', { class: 'btn small', type: 'button', text: t('moveDown'), disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
+          h('button', { class: 'btn small danger', type: 'button', text: t('removeFromSequence'), onclick: () => { S.path.splice(i, 1); saveLocal(); renderSeq(); } })));
       });
       seqBox.append(ol,
         h('p', { class: 'muted', text: `${q.length} ${t('stuti')} · ${pages} ${pages === 1 ? t('pages') : t('pages_plural')}` }),
@@ -928,7 +945,7 @@
       h('div', { class: 'hero' },
         h('div', { class: 'logo', text: 'सुर' }),
         h('p', { class: 'muted', text: t('yourPrayers') })),
-      libraryBox, seqBox));
+      seqBox, libraryBox));
     renderLibrary(); renderSeq();
   }
 
@@ -950,14 +967,15 @@
           if (!info) return;
           ol.append(h('li', null,
             h('div', { class: 'name' }, h('b', { text: info.name }), h('span', { class: 'muted', text: info.sub || '' })),
-            h('button', { class: 'btn small', type: 'button', text: '▲', disabled: i === 0, onclick: () => move(i, -1) }),
-            h('button', { class: 'btn small', type: 'button', text: '▼', disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
-            h('button', { class: 'btn small danger', type: 'button', text: '✕', onclick: () => { S.path.splice(i, 1); saveLocal(); redraw(); } })));
+            h('button', { class: 'btn small', type: 'button', text: t('moveUp'), disabled: i === 0, onclick: () => move(i, -1) }),
+            h('button', { class: 'btn small', type: 'button', text: t('moveDown'), disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
+            h('button', { class: 'btn small danger', type: 'button', text: t('removeFromSequence'), onclick: () => { S.path.splice(i, 1); saveLocal(); redraw(); } })));
         });
         seqBox.append(ol);
       }
-      startRow.replaceChildren(
-        h('a', { class: 'btn primary', href: S.path.length ? '#/read' : null, text: t('start'), onclick: (e) => { if (!S.path.length) { e.preventDefault(); toast(t('addFirst')); } } }));
+      startRow.replaceChildren(S.path.length
+        ? link(t('start'), '#/read', 'primary')
+        : h('button', { class: 'btn primary', type: 'button', text: t('start'), disabled: true }));
     }
     function move(i, d) {
       const j = i + d;
@@ -979,7 +997,7 @@
           items.length
             ? items.map((x) => h('div', { class: 'item' },
               h('div', { class: 'name' }, h('b', { text: translateDisplay(x.title) }), h('span', { class: 'muted', text: `${langName(x.lang)} · ${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
-              h('button', { class: 'btn small', type: 'button', text: t('add'), onclick: () => addStep('stuti', x.id) })))
+              h('button', { class: 'btn small', type: 'button', text: t('addToSequence'), onclick: () => addStep('stuti', x.id) })))
             : h('p', { class: 'muted', text: t('noStutis') })));
       });
       addBox.append(h('div', { class: 'row', style: 'margin-top:10px' }, link(t('writeNew'), '#/add', 'small ghost')));
@@ -1279,6 +1297,7 @@
         if (category) items = items.filter((s) => (s.category || 'stuti') === category);
         if (term) items = items.filter((s) => (s.title + ' ' + s.deity + ' ' + categoryName(s.category || 'stuti') + ' ' + s.pages.map((p) => p.text).join(' ')).toLowerCase().includes(term));
         if ((term || category) && !items.length) return;
+        if (!items.length && c.builtin && !term && !category) return;
         const isCloud = c.id === CLOUD_COLLECTION_ID;
         const headerButtons = (term || category) ? null : h('div', { class: 'row' },
           isCloud ? btn('⟳ ' + t('update'), () => fetchCloudStutis(true), 'small') : null,
@@ -1571,8 +1590,8 @@
       h('label', { text: t('publisherName') }), authorIn,
       h('label', { text: t('language') }), langSel,
       pagesBox,
-      btn('+ ' + t('addPage'), () => { d.pages.push({ text: '', translit: null }); renderPages(); }, 'small'),
-      h('div', { class: 'row', style: 'margin-top:20px' }, saveBtn),
+      btn(t('addPage'), () => { d.pages.push({ text: '', translit: null }); renderPages(); }, 'small'),
+      h('div', { class: 'row form-actions' }, saveBtn),
       fileInput,
       camInput));
     
