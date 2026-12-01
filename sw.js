@@ -1,7 +1,7 @@
 /* Sur service worker: network first, falls back to cache so the app opens offline. */
 // Keep this version in sync with APP_VERSION in app.js. Bump on each release.
-const CACHE = 'sur-v5';
-const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'translit.js', 'seed.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'sur-v6';
+const ASSETS = ['./', 'index.html', 'styles.css', 'app.js', 'translit.js', 'seed.js', 'manifest.json', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)));
