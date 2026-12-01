@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '4';
+  const APP_VERSION = '5';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -451,7 +451,7 @@
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
     return {
       v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
-      settings: { view: 'both', size: 24, theme: 'dark', style: 'standard', uiLang: 'en' }
+      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en' }
     };
   }
 
@@ -800,9 +800,13 @@
   }
   const autoRoman = (text, lang) => window.Translit ? window.Translit.transliterate(text, RULES[lang] || lang, S.settings.style) : text;
   const romanOf = (st, pg) => (pg.translit ? pg.translit : autoRoman(pg.text, st.lang));
-  function applyTheme() { document.documentElement.dataset.theme = S.settings.theme; }
+  function applyTheme() {
+    document.documentElement.dataset.theme = S.settings.theme;
+    const themeColor = $('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = S.settings.theme === 'dark' ? '#181b19' : '#f4f0e8';
+  }
 
-  function renderLangToggle() {
+  function renderLangToggle(includeAddShortcut = true) {
     return h('div', { class: 'lang-toggle' },
       h('button', { class: 'btn small ghost', type: 'button',
         title: S.settings.uiLang === 'en' ? 'Switch to Hindi' : 'Switch to English',
@@ -811,7 +815,8 @@
         S.settings.uiLang = S.settings.uiLang === 'en' ? 'hi' : 'en';
         saveLocal();
         window.location.reload();
-      }, text: S.settings.uiLang === 'en' ? 'हिन्दी' : 'English' }));
+      }, text: S.settings.uiLang === 'en' ? 'हिन्दी' : 'English' }),
+      includeAddShortcut ? link(t('addTitle'), '#/add', 'small ghost add-shortcut') : null);
   }
 
   /* ---------- router ---------- */
@@ -1054,10 +1059,10 @@
     const setSize = (d) => { S.settings.size = Math.max(14, Math.min(48, S.settings.size + d)); saveLocal(); draw(); };
 
     const topbar = h('div', { class: 'topbar' },
-      h('div', { class: 'row between' },
-        h('a', { class: 'btn small ghost', href: single ? '#/library' : '#/', text: '✕ ' + t('close') }),
-        h('div', { class: 'row' },
-          renderLangToggle(),
+      h('div', { class: 'row between reader-controls' },
+        renderLangToggle(),
+        h('div', { class: 'row reader-actions' },
+          h('a', { class: 'btn small ghost', href: single ? '#/library' : '#/', text: '✕ ' + t('close') }),
           h('button', { class: 'btn small', type: 'button', text: 'A−', onclick: () => setSize(-2) }),
           h('button', { class: 'btn small', type: 'button', text: 'A+', onclick: () => setSize(2) }),
           h('button', { class: 'btn small', type: 'button', text: S.settings.theme === 'dark' ? '☀' : '☾',
@@ -1580,7 +1585,7 @@
     }, 'primary');
 
     app.append(h('div', { class: 'screen' },
-      renderLangToggle(),
+      renderLangToggle(false),
       h('h1', { text: existing ? t('editTitle') : t('addTitle') }),
       h('label', { text: t('title') }), titleIn,
       h('label', { text: t('deity') + ' (optional)' }), deityIn,
