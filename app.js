@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '7';
+  const APP_VERSION = '8';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -37,10 +37,12 @@
       edit: 'Edit',
       library: 'Library',
       add: 'Make',
-      yourSur: 'Your Sur',
       yourPrayers: 'Your prayers, in your order.',
-      yourSequence: 'Your sequence',
-      seeYourList: 'See your list',
+      yourSequence: 'Sequence',
+      sequenceOptions: 'Options',
+      noSequenceItems: 'No stutis selected yet',
+      sequenceItemCount: '{} stutis',
+      sequenceItemCountSingular: '{} stuti',
       chooseCollection: 'Choose a collection to explore.',
       addToYourSur: 'Add to your Sur',
       removeFromYourSur: 'Remove from your Sur',
@@ -151,10 +153,12 @@
       edit: 'संपादित करें',
       library: 'लाइब्रेरी',
       add: 'बनाएँ',
-      yourSur: 'आपका सुर',
       yourPrayers: 'आपकी प्रार्थनाएं, आपके क्रम में।',
-      yourSequence: 'आपका क्रम',
-      seeYourList: 'अपनी सूची देखें',
+      yourSequence: 'क्रम',
+      sequenceOptions: 'विकल्प',
+      noSequenceItems: 'अभी कोई स्तुति नहीं चुनी',
+      sequenceItemCount: '{} स्तुतियाँ',
+      sequenceItemCountSingular: '{} स्तुति',
       chooseCollection: 'देखने के लिए एक संग्रह चुनें।',
       addToYourSur: 'अपने सुर में जोड़ें',
       removeFromYourSur: 'अपने सुर से हटाएँ',
@@ -874,6 +878,7 @@
     else if (path === '/read') viewRead(app, params);
     else if (path === '/settings') viewSettings(app);
     else viewHome(app);
+    renderSequenceDock();
     const navTitles = {
       '/': t('home'),
       '/library': t('libraryTitle'),
@@ -925,27 +930,6 @@
           h('span', { class: 'collection-tile-arrow', 'aria-hidden': 'true', text: '→' }));
       }));
 
-    const queue = buildQueue();
-    const pageCount = queue.reduce((total, stuti) => total + stuti.pages.length, 0);
-    const hasPosition = S.pos && queue.some((stuti) => stuti.id === S.pos.sid);
-    const surCard = h('section', { class: 'card home-sur-card' },
-      h('div', { class: 'row between' },
-        h('div', null,
-          h('h2', { text: t('yourSur') }),
-          h('p', { class: 'muted', text: queue.length
-            ? `${queue.length} ${t('stuti')} · ${pageCount} ${pageCount === 1 ? t('pages') : t('pages_plural')}`
-            : t('nothingYet') })),
-        link(t('seeYourList'), '#/path', 'small ghost')),
-      queue.length
-        ? h('div', { class: 'home-sur-preview' },
-          queue.slice(0, 3).map((stuti) => h('span', { text: translateDisplay(stuti.title) })))
-        : null,
-      queue.length
-        ? h('div', { class: 'row home-sur-actions' },
-          link(t('start'), '#/read', 'primary'),
-          hasPosition ? link(t('resume'), '#/read?resume=1', 'ghost') : null)
-        : link(t('addToSequence'), '#/path', 'primary'));
-
     app.append(h('div', { class: 'screen home-screen' },
       renderLangToggle(),
       h('div', { class: 'hero' },
@@ -953,8 +937,7 @@
         h('p', { class: 'muted', text: t('yourPrayers') })),
       h('section', { class: 'home-categories' },
         h('h1', { class: 'home-section-title', text: t('chooseCollection') }),
-        grid),
-      surCard));
+        grid)));
   }
 
   function viewCollection(app, collectionId) {
@@ -1018,6 +1001,7 @@
         ? step.id === stutiId
         : stutisIn(step.id).some((stuti) => stuti.id === stutiId));
       if (!alreadyIncluded) S.path.push({ type: 'stuti', id: stutiId });
+        renderSequenceDock();
       return;
     }
 
@@ -1037,6 +1021,31 @@
         .forEach((stuti) => nextPath.push({ type: 'stuti', id: stuti.id }));
     });
     S.path = nextPath;
+    renderSequenceDock();
+  }
+
+  function renderSequenceDock() {
+    const title = $('#sequence-dock-title');
+    const countLabel = $('#sequence-dock-count');
+    const options = $('#sequence-dock-options');
+    const items = $('#sequence-dock-items');
+    const dock = $('#sequence-dock');
+    if (!title || !countLabel || !options || !items || !dock) return;
+
+    cleanPath();
+    const queue = buildQueue();
+    title.textContent = t('yourSequence');
+    dock.setAttribute('aria-label', t('yourSequence'));
+    countLabel.textContent = t(queue.length === 1 ? 'sequenceItemCountSingular' : 'sequenceItemCount')
+      .replace('{}', queue.length);
+    options.textContent = t('sequenceOptions');
+    items.replaceChildren(...(queue.length
+      ? queue.map((stuti, index) => link(
+        `${index + 1}. ${translateDisplay(stuti.title)}`,
+        '#/read?s=' + encodeURIComponent(stuti.id),
+        'sequence-dock-item'
+      ))
+      : [h('span', { class: 'sequence-dock-empty', text: t('noSequenceItems') })]));
   }
 
   /* ---------- Path builder ---------- */
@@ -1059,7 +1068,7 @@
             h('div', { class: 'name' }, h('b', { text: info.name }), h('span', { class: 'muted', text: info.sub || '' })),
             h('button', { class: 'btn small', type: 'button', text: t('moveUp'), disabled: i === 0, onclick: () => move(i, -1) }),
             h('button', { class: 'btn small', type: 'button', text: t('moveDown'), disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
-            h('button', { class: 'btn small danger', type: 'button', text: t('removeFromSequence'), onclick: () => { S.path.splice(i, 1); saveLocal(); redraw(); } })));
+            h('button', { class: 'btn small danger', type: 'button', text: t('removeFromSequence'), onclick: () => { S.path.splice(i, 1); saveLocal(); redraw(); renderSequenceDock(); } })));
         });
         seqBox.append(ol);
       }
@@ -1071,9 +1080,9 @@
       const j = i + d;
       if (j < 0 || j >= S.path.length) return;
       [S.path[i], S.path[j]] = [S.path[j], S.path[i]];
-      saveLocal(); redraw();
+      saveLocal(); redraw(); renderSequenceDock();
     }
-    function addStep(type, id) { S.path.push({ type, id }); saveLocal(); redraw(); }
+    function addStep(type, id) { S.path.push({ type, id }); saveLocal(); redraw(); renderSequenceDock(); }
     function renderAdd() {
       addBox.replaceChildren(h('h2', { text: t('addToSequence') }),
         h('p', { class: 'muted', text: t('addToSequenceDesc') }));
@@ -1372,6 +1381,7 @@
             S.stutis = S.stutis.filter(s => s.id !== x.id);
             S.path = S.path.filter(st => st.id !== x.id);
             saveLocal();
+            renderSequenceDock();
             toast(isFromCloud ? 'Cloud stuti hidden on this device' : 'Stuti deleted');
             draw();
           }
@@ -1398,7 +1408,7 @@
         const headerButtons = (term || category) ? null : h('div', { class: 'row' },
           isCloud ? btn('⟳ ' + t('update'), () => fetchCloudStutis(true), 'small') : null,
           h('button', { class: 'btn small', type: 'button', text: t('wholeCollection'), disabled: !items.length,
-            onclick: () => { S.path.push({ type: 'collection', id: c.id }); saveLocal(); toast(t('addedToSur')); } }));
+            onclick: () => { S.path.push({ type: 'collection', id: c.id }); saveLocal(); renderSequenceDock(); toast(t('addedToSur')); } }));
         list.append(h('section', { class: 'card' },
           h('div', { class: 'row between' }, h('h3', { text: translateDisplay(c.name) }), headerButtons),
           items.length ? items.map(row) : h('p', { class: 'muted', text: t('noStutis') })));
