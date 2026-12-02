@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '6';
+  const APP_VERSION = '7';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -40,6 +40,14 @@
       yourSur: 'Your Sur',
       yourPrayers: 'Your prayers, in your order.',
       yourSequence: 'Your sequence',
+      seeYourList: 'See your list',
+      chooseCollection: 'Choose a collection to explore.',
+      addToYourSur: 'Add to your Sur',
+      removeFromYourSur: 'Remove from your Sur',
+      removedFromSur: 'Removed from your Sur',
+      backHome: 'Back to Home',
+      stutiCount: '{} stutis',
+      stutiCountSingular: '{} stuti',
       addToSequence: 'Add to your sequence',
       addToSequenceDesc: 'Pick from whole collections or single stutis.',
       nothingYet: 'Nothing yet. Add items below.',
@@ -146,6 +154,14 @@
       yourSur: 'आपका सुर',
       yourPrayers: 'आपकी प्रार्थनाएं, आपके क्रम में।',
       yourSequence: 'आपका क्रम',
+      seeYourList: 'अपनी सूची देखें',
+      chooseCollection: 'देखने के लिए एक संग्रह चुनें।',
+      addToYourSur: 'अपने सुर में जोड़ें',
+      removeFromYourSur: 'अपने सुर से हटाएँ',
+      removedFromSur: 'आपके सुर से हटा दिया गया',
+      backHome: 'होम पर वापस जाएँ',
+      stutiCount: '{} स्तुतियाँ',
+      stutiCountSingular: '{} स्तुति',
       addToSequence: 'अपने क्रम में जोड़ें',
       addToSequenceDesc: 'पूरे संग्रह या किसी एक स्तुति से चुनें।',
       nothingYet: 'अभी कुछ नहीं। नीचे से आइटम जोड़ें।',
@@ -833,6 +849,15 @@
     const app = $('#app');
     app.replaceChildren();
     if (path === '/') viewHome(app);
+    else if (path.startsWith('/collection/')) {
+      try {
+        viewCollection(app, decodeURIComponent(path.slice('/collection/'.length)));
+      } catch (e) {
+        console.error('Invalid collection URL:', e);
+        toast('Invalid collection link');
+        location.hash = '#/';
+      }
+    }
     else if (path === '/path') viewPath(app, false);
     else if (path === '/select') viewSelect(app);
     else if (path === '/library') viewLibrary(app);
@@ -858,7 +883,8 @@
     document.querySelectorAll('#nav a').forEach((a) => {
       const r = a.dataset.route;
       if (navTitles[r]) a.textContent = navTitles[r];
-      const current = r === path || (r === '/add' && path.startsWith('/edit')) || (r === '/' && path === '/path');
+      const current = r === path || (r === '/add' && path.startsWith('/edit'))
+        || (r === '/' && (path === '/path' || path.startsWith('/collection/')));
       a.classList.toggle('on', current);
       if (current) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
@@ -880,78 +906,137 @@
   }
 
   function viewHome(app) {
-    const libraryBox = h('section', { class: 'card' });
-    const seqBox = h('section', { class: 'card' });
+    ensureCloudCollection();
+    cleanPath();
+    const collections = S.collections;
+    const grid = h('div', { class: 'collection-grid' },
+      collections.map((collection) => {
+        const count = stutisIn(collection.id).length;
+        const countText = count === 1
+          ? t('stutiCountSingular').replace('{}', count)
+          : t('stutiCount').replace('{}', count);
+        return h('a', {
+          class: 'btn collection-tile',
+          href: '#/collection/' + encodeURIComponent(collection.id),
+          'aria-label': `${translateDisplay(collection.name)}, ${countText}`
+        },
+          h('span', { class: 'collection-tile-title', text: translateDisplay(collection.name) }),
+          h('span', { class: 'collection-tile-count', text: countText }),
+          h('span', { class: 'collection-tile-arrow', 'aria-hidden': 'true', text: '→' }));
+      }));
 
-    function addStep(type, id) { S.path.push({ type, id }); saveLocal(); renderSeq(); toast(t('addedToSur')); }
-    function move(i, d) {
-      const j = i + d;
-      if (j < 0 || j >= S.path.length) return;
-      [S.path[i], S.path[j]] = [S.path[j], S.path[i]];
-      saveLocal(); renderSeq();
-    }
-
-    function renderLibrary() {
-      ensureCloudCollection();
-      const items = stutisIn(CLOUD_COLLECTION_ID);
-      libraryBox.replaceChildren(
-        h('div', { class: 'row between' },
-          h('h2', { text: t('libraryTitle') }),
-          h('div', { class: 'row' },
-            btn('⟳ ' + t('update'), () => fetchCloudStutis(true), 'small'),
-            h('button', { class: 'btn small', type: 'button', text: t('wholeCollection'), disabled: !items.length,
-              onclick: () => addStep('collection', CLOUD_COLLECTION_ID) }))));
-      if (!items.length) {
-        libraryBox.append(h('p', { class: 'muted', text: t('noStutis') }),
-          link(t('libraryTitle'), '#/library', 'primary'));
-        return;
-      }
-      items.slice(0, 5).forEach((x) => {
-        libraryBox.append(h('div', { class: 'item' },
-          h('div', { class: 'name' },
-            h('b', { text: translateDisplay(x.title) }),
-            h('span', { class: 'muted', text: `${langName(x.lang)} · ${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
-          h('button', { class: 'btn small', type: 'button', text: t('addToSequence'), onclick: () => addStep('stuti', x.id) })));
-      });
-      if (items.length > 5) libraryBox.append(link(t('seeAllPrayers'), '#/library', 'ghost'));
-    }
-
-    function renderSeq() {
-      cleanPath();
-      const q = buildQueue();
-      const pages = q.reduce((a, s) => a + s.pages.length, 0);
-      const hasPos = S.pos && q.some((x) => x.id === S.pos.sid);
-      seqBox.replaceChildren(h('h2', { text: t('buildSur') }));
-      if (!S.path.length) {
-        seqBox.append(h('p', { class: 'muted', text: t('nothingYet') }),
-          link(t('addToSequence'), '#/path', 'primary'));
-        return;
-      }
-      const ol = h('ol', { class: 'steps' });
-      S.path.forEach((st, i) => {
-        const info = stepInfo(st);
-        if (!info) return;
-        ol.append(h('li', null,
-          h('div', { class: 'name' }, h('b', { text: info.name }), h('span', { class: 'muted', text: info.sub || '' })),
-          h('button', { class: 'btn small', type: 'button', text: t('moveUp'), disabled: i === 0, onclick: () => move(i, -1) }),
-          h('button', { class: 'btn small', type: 'button', text: t('moveDown'), disabled: i === S.path.length - 1, onclick: () => move(i, 1) }),
-          h('button', { class: 'btn small danger', type: 'button', text: t('removeFromSequence'), onclick: () => { S.path.splice(i, 1); saveLocal(); renderSeq(); } })));
-      });
-      seqBox.append(ol,
-        h('p', { class: 'muted', text: `${q.length} ${t('stuti')} · ${pages} ${pages === 1 ? t('pages') : t('pages_plural')}` }),
-        h('div', { class: 'row' },
+    const queue = buildQueue();
+    const pageCount = queue.reduce((total, stuti) => total + stuti.pages.length, 0);
+    const hasPosition = S.pos && queue.some((stuti) => stuti.id === S.pos.sid);
+    const surCard = h('section', { class: 'card home-sur-card' },
+      h('div', { class: 'row between' },
+        h('div', null,
+          h('h2', { text: t('yourSur') }),
+          h('p', { class: 'muted', text: queue.length
+            ? `${queue.length} ${t('stuti')} · ${pageCount} ${pageCount === 1 ? t('pages') : t('pages_plural')}`
+            : t('nothingYet') })),
+        link(t('seeYourList'), '#/path', 'small ghost')),
+      queue.length
+        ? h('div', { class: 'home-sur-preview' },
+          queue.slice(0, 3).map((stuti) => h('span', { text: translateDisplay(stuti.title) })))
+        : null,
+      queue.length
+        ? h('div', { class: 'row home-sur-actions' },
           link(t('start'), '#/read', 'primary'),
-          hasPos ? link(t('resume'), '#/read?resume=1') : null,
-          link(t('edit'), '#/path', 'ghost')));
-    }
+          hasPosition ? link(t('resume'), '#/read?resume=1', 'ghost') : null)
+        : link(t('addToSequence'), '#/path', 'primary'));
 
-    app.append(h('div', { class: 'screen' },
+    app.append(h('div', { class: 'screen home-screen' },
       renderLangToggle(),
       h('div', { class: 'hero' },
         h('div', { class: 'logo', text: 'सुर' }),
         h('p', { class: 'muted', text: t('yourPrayers') })),
-      seqBox, libraryBox));
-    renderLibrary(); renderSeq();
+      h('section', { class: 'home-categories' },
+        h('h1', { class: 'home-section-title', text: t('chooseCollection') }),
+        grid),
+      surCard));
+  }
+
+  function viewCollection(app, collectionId) {
+    const collection = colOf(collectionId);
+    if (!collection) {
+      toast('Collection not found');
+      location.hash = '#/';
+      return;
+    }
+
+    const items = stutisIn(collectionId);
+    const count = items.length;
+    const countText = count === 1
+      ? t('stutiCountSingular').replace('{}', count)
+      : t('stutiCount').replace('{}', count);
+    const list = h('div', { class: 'collection-stuti-list' });
+
+    function renderItems() {
+      list.replaceChildren(...items.map((stuti) => {
+        const included = S.path.some((step) => step.type === 'stuti'
+          ? step.id === stuti.id
+          : stutisIn(step.id).some((item) => item.id === stuti.id));
+        const checkbox = h('input', {
+          type: 'checkbox',
+          checked: included,
+          'aria-label': `${included ? t('removeFromYourSur') : t('addToYourSur')}: ${translateDisplay(stuti.title)}`,
+          onchange: (event) => {
+            setStutiInSur(stuti.id, event.target.checked);
+            saveLocal();
+            toast(event.target.checked ? t('addedToSur') : t('removedFromSur'));
+            renderItems();
+          }
+        });
+        const readHref = `#/read?s=${encodeURIComponent(stuti.id)}&c=${encodeURIComponent(collectionId)}`;
+        return h('article', { class: 'collection-stuti-card' },
+          link(translateDisplay(stuti.title), readHref, 'collection-stuti-title'),
+          h('div', { class: 'collection-stuti-meta muted', text:
+            `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}` }),
+          h('label', { class: 'collection-stuti-toggle' },
+            checkbox,
+            h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') })));
+      }));
+    }
+
+    renderItems();
+    app.append(h('div', { class: 'screen collection-screen' },
+      renderLangToggle(),
+      h('div', { class: 'hero collection-hero' },
+        h('div', { class: 'logo', text: 'सुर' }),
+        h('h1', { text: translateDisplay(collection.name) })),
+      link(t('backHome'), '#/', 'small ghost collection-back'),
+      count
+        ? h('p', { class: 'muted collection-count', text: countText })
+        : h('p', { class: 'muted collection-empty', text: t('noStutis') }),
+      list));
+  }
+
+  function setStutiInSur(stutiId, included) {
+    if (included) {
+      const alreadyIncluded = S.path.some((step) => step.type === 'stuti'
+        ? step.id === stutiId
+        : stutisIn(step.id).some((stuti) => stuti.id === stutiId));
+      if (!alreadyIncluded) S.path.push({ type: 'stuti', id: stutiId });
+      return;
+    }
+
+    const nextPath = [];
+    S.path.forEach((step) => {
+      if (step.type === 'stuti') {
+        if (step.id !== stutiId) nextPath.push(step);
+        return;
+      }
+      const collectionItems = stutisIn(step.id);
+      if (!collectionItems.some((stuti) => stuti.id === stutiId)) {
+        nextPath.push(step);
+        return;
+      }
+      collectionItems
+        .filter((stuti) => stuti.id !== stutiId)
+        .forEach((stuti) => nextPath.push({ type: 'stuti', id: stuti.id }));
+    });
+    S.path = nextPath;
   }
 
   /* ---------- Path builder ---------- */
@@ -1062,7 +1147,13 @@
       h('div', { class: 'row between reader-controls' },
         renderLangToggle(),
         h('div', { class: 'row reader-actions' },
-          h('a', { class: 'btn small ghost', href: single ? '#/library' : '#/', text: '✕ ' + t('close') }),
+          h('a', {
+            class: 'btn small ghost',
+            href: single
+              ? (colOf(params.get('c')) ? '#/collection/' + encodeURIComponent(params.get('c')) : '#/library')
+              : '#/',
+            text: '✕ ' + t('close')
+          }),
           h('button', { class: 'btn small', type: 'button', text: 'A−', onclick: () => setSize(-2) }),
           h('button', { class: 'btn small', type: 'button', text: 'A+', onclick: () => setSize(2) }),
           h('button', { class: 'btn small', type: 'button', text: S.settings.theme === 'dark' ? '☀' : '☾',
