@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '8';
+  const APP_VERSION = '9';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -40,6 +40,8 @@
       yourPrayers: 'Your prayers, in your order.',
       yourSequence: 'Sequence',
       sequenceOptions: 'Options',
+      hideSequence: 'Hide',
+      showSequence: 'Show',
       noSequenceItems: 'No stutis selected yet',
       sequenceItemCount: '{} stutis',
       sequenceItemCountSingular: '{} stuti',
@@ -156,6 +158,8 @@
       yourPrayers: 'आपकी प्रार्थनाएं, आपके क्रम में।',
       yourSequence: 'क्रम',
       sequenceOptions: 'विकल्प',
+      hideSequence: 'छिपाएँ',
+      showSequence: 'दिखाएँ',
       noSequenceItems: 'अभी कोई स्तुति नहीं चुनी',
       sequenceItemCount: '{} स्तुतियाँ',
       sequenceItemCountSingular: '{} स्तुति',
@@ -471,7 +475,7 @@
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
     return {
       v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
-      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en' }
+      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false }
     };
   }
 
@@ -879,6 +883,7 @@
     else if (path === '/settings') viewSettings(app);
     else viewHome(app);
     renderSequenceDock();
+    updateSequenceDockLayout();
     const navTitles = {
       '/': t('home'),
       '/library': t('libraryTitle'),
@@ -1028,17 +1033,23 @@
     const title = $('#sequence-dock-title');
     const countLabel = $('#sequence-dock-count');
     const options = $('#sequence-dock-options');
+    const toggle = $('#sequence-dock-toggle');
     const items = $('#sequence-dock-items');
     const dock = $('#sequence-dock');
-    if (!title || !countLabel || !options || !items || !dock) return;
+    if (!title || !countLabel || !options || !toggle || !items || !dock) return;
 
     cleanPath();
     const queue = buildQueue();
+    const hidden = S.settings.sequenceDockHidden === true;
     title.textContent = t('yourSequence');
     dock.setAttribute('aria-label', t('yourSequence'));
     countLabel.textContent = t(queue.length === 1 ? 'sequenceItemCountSingular' : 'sequenceItemCount')
       .replace('{}', queue.length);
     options.textContent = t('sequenceOptions');
+    toggle.textContent = t(hidden ? 'showSequence' : 'hideSequence');
+    toggle.setAttribute('aria-expanded', String(!hidden));
+    toggle.setAttribute('aria-label', t(hidden ? 'showSequence' : 'hideSequence'));
+    dock.classList.toggle('sequence-dock-collapsed', hidden);
     items.replaceChildren(...(queue.length
       ? queue.map((stuti, index) => link(
         `${index + 1}. ${translateDisplay(stuti.title)}`,
@@ -1046,6 +1057,39 @@
         'sequence-dock-item'
       ))
       : [h('span', { class: 'sequence-dock-empty', text: t('noSequenceItems') })]));
+    updateSequenceDockLayout();
+  }
+
+  function updateSequenceDockLayout() {
+    const dock = $('#sequence-dock');
+    const nav = $('#nav');
+    if (!dock || !nav) return;
+
+    const dockHeight = dock.getBoundingClientRect().height;
+    const lowerBar = document.body.classList.contains('reading')
+      ? $('.bottombar')
+      : nav;
+    const lowerBarHeight = lowerBar && getComputedStyle(lowerBar).display !== 'none'
+      ? lowerBar.getBoundingClientRect().height
+      : 0;
+    const bottomSpace = Math.ceil(dockHeight + lowerBarHeight + 20);
+    document.documentElement.style.setProperty('--dock-lower-bar-height', `${Math.ceil(lowerBarHeight)}px`);
+    document.documentElement.style.setProperty('--bottom-ui-space', `${bottomSpace}px`);
+    document.documentElement.style.setProperty('--reader-bottom-space', `${bottomSpace + 20}px`);
+  }
+
+  $('#sequence-dock-toggle')?.addEventListener('click', () => {
+    S.settings.sequenceDockHidden = S.settings.sequenceDockHidden !== true;
+    saveLocal();
+    renderSequenceDock();
+  });
+  window.addEventListener('resize', updateSequenceDockLayout);
+  if ('ResizeObserver' in window) {
+    const dockLayoutObserver = new ResizeObserver(updateSequenceDockLayout);
+    ['#sequence-dock', '#nav'].forEach((selector) => {
+      const element = $(selector);
+      if (element) dockLayoutObserver.observe(element);
+    });
   }
 
   /* ---------- Path builder ---------- */
