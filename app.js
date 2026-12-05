@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '16';
+  const APP_VERSION = '17';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -482,6 +482,33 @@
     document.body.append(t);
     setTimeout(() => t.classList.add('show'), 10);
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2400);
+  }
+
+  function showCreateCollectionDialog(onCreated = () => {}) {
+    const nameInput = h('input', { type: 'text', placeholder: t('enterCollectionName') });
+    const dialog = h('div', { class: 'dialog', style: 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:1000' },
+      h('div', { class: 'card', style: 'padding:20px;max-width:400px;width:90%' },
+        h('h2', { text: t('createCollection') }),
+        nameInput,
+        h('div', { class: 'row', style: 'margin-top:20px' },
+          btn(t('cancel'), () => dialog.remove(), 'ghost'),
+          btn(t('save'), () => {
+            const name = nameInput.value.trim();
+            if (!name) return toast('Please enter a collection name');
+            if (S.collections.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+              return toast('A collection with that name already exists');
+            }
+            S.collections.push({ id: 'c-' + uid(), name, builtin: false });
+            saveLocal();
+            toast('Collection created: ' + name);
+            dialog.remove();
+            onCreated();
+          }, 'primary')
+        )
+      )
+    );
+    document.body.append(dialog);
+    setTimeout(() => nameInput.focus(), 100);
   }
 
   /* ---------- state ---------- */
@@ -1050,6 +1077,7 @@
     renderItems();
     const collectionMenuContent = h('div', { class: 'collection-top-menu-content', id: 'collection-top-menu-content' },
       renderLangToggle(),
+      btn(t('createCollection'), () => showCreateCollectionDialog(), 'small ghost'),
       link(t('backHome'), '#/', 'small ghost collection-back'));
     const collectionMenuToggle = h('button', {
       class: 'btn small ghost collection-menu-toggle',
@@ -1458,34 +1486,6 @@
       CATEGORIES.map(([id]) => h('option', { value: id, text: categoryName(id) })));
     const list = h('div');
     
-    // Create new collection dialog
-    function showCreateCollectionDialog() {
-      const nameInput = h('input', { type: 'text', placeholder: t('enterCollectionName') });
-      const dialog = h('div', { class: 'dialog', style: 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.8);display:flex;align-items:center;justify-content:center;z-index:1000' },
-        h('div', { class: 'card', style: 'padding:20px;max-width:400px;width:90%' },
-          h('h2', { text: t('createCollection') }),
-          nameInput,
-          h('div', { class: 'row', style: 'margin-top:20px' },
-            btn(t('cancel'), () => dialog.remove(), 'ghost'),
-            btn(t('save'), () => {
-              const name = nameInput.value.trim();
-              if (!name) return toast('Please enter a collection name');
-              if (S.collections.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
-                return toast('A collection with that name already exists');
-              }
-              S.collections.push({ id: 'c-' + uid(), name, builtin: false });
-              saveLocal();
-              toast('Collection created: ' + name);
-              dialog.remove();
-              draw();
-            }, 'primary')
-          )
-        )
-      );
-      document.body.append(dialog);
-      setTimeout(() => nameInput.focus(), 100);
-    }
-
     function row(x) {
       const shareUrl = generateShareLink(x);
       const authorText = (x.authorName && x.authorName !== 'Local User' && !x.isPrivate) ? t('by') + ' ' + x.authorName + ' · ' : '';
@@ -1580,7 +1580,7 @@
       renderLangToggle(),
       h('div', { class: 'row between' }, h('h1', { text: t('libraryTitle') }), 
         h('div', { class: 'row' },
-          btn(t('createCollection'), showCreateCollectionDialog, 'small ghost'),
+          btn(t('createCollection'), () => showCreateCollectionDialog(draw), 'small ghost'),
           link(t('addTitle'), '#/add', 'primary'))),
       q, categoryFilter, list));
     draw();

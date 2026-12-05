@@ -20,4 +20,4 @@ To enable view counting, deploy the updated script in [`google-apps-script/Code.
 
 The reader has a saved “Hide top controls” option to collapse the language, add, display, and appearance controls while reading.
 
-Collection pages have a separate saved “Hide top menu” control for the language switch, add shortcut, and Back to Home link.
+Collection pages have a separate saved “Hide top menu” control for the language switch, add-stuti shortcut, add-collection action, and Back to Home link.
