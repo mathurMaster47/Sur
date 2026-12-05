@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '10';
+  const APP_VERSION = '11';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -146,7 +146,9 @@
       update: 'Update',
       updatingCloud: 'Updating Cloud Community...',
       cloudUpdated: 'Cloud Community stutis updated!',
-      cloudUpdateFailed: 'Failed to update Cloud Community'
+      cloudUpdateFailed: 'Failed to update Cloud Community',
+      viewCount: '{} views',
+      viewCountSingular: '{} view'
     },
     hi: {
       start: 'शुरू',
@@ -264,7 +266,9 @@
       update: 'अपडेट',
       updatingCloud: 'क्लाउड कम्युनिटी अपडेट हो रही है...',
       cloudUpdated: 'क्लाउड कम्युनिटी स्तुतियाँ अपडेट हुईं!',
-      cloudUpdateFailed: 'क्लाउड कम्युनिटी अपडेट करने में विफल'
+      cloudUpdateFailed: 'क्लाउड कम्युनिटी अपडेट करने में विफल',
+      viewCount: '{} बार देखा गया',
+      viewCountSingular: '{} बार देखा गया'
     }
   };
 
@@ -670,7 +674,8 @@
           authorName: row.author_name || 'Anonymous',
           collectionId: CLOUD_COLLECTION_ID,
           pages,
-          isPublic: true
+          isPublic: true,
+          views: Math.max(0, Number(row.views) || 0)
         });
       }
 
@@ -811,6 +816,11 @@
   const colOf = (id) => S.collections.find((c) => c.id === id);
   const stutiOf = (id) => S.stutis.find((x) => x.id === id);
   const isPublicStuti = (stuti) => stuti.isPublic === true || stuti.isPrivate !== true;
+  const stutiViewsLabel = (stuti) => {
+    if (!isPublicStuti(stuti)) return '';
+    const views = Math.max(0, Math.floor(Number(stuti.views) || 0));
+    return (views === 1 ? t('viewCountSingular') : t('viewCount')).replace('{}', views);
+  };
   const stutisIn = (cid) => cid === CLOUD_COLLECTION_ID
     ? S.stutis.filter(isPublicStuti)
     : S.stutis.filter((x) => ensureArray(x.collectionId).includes(cid));
@@ -995,10 +1005,11 @@
           }
         });
         const readHref = `#/read?s=${encodeURIComponent(stuti.id)}&c=${encodeURIComponent(collectionId)}`;
+        const viewLabel = stutiViewsLabel(stuti);
         return h('article', { class: 'collection-stuti-card' },
           link(translateDisplay(stuti.title), readHref, 'collection-stuti-title'),
           h('div', { class: 'collection-stuti-meta muted', text:
-            `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}` }),
+            `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}${viewLabel ? ' · ' + viewLabel : ''}` }),
           h('label', { class: 'collection-stuti-toggle' },
             checkbox,
             h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') })));
@@ -1156,9 +1167,12 @@
             h('button', { class: 'btn small', type: 'button', text: t('wholeCollection'), disabled: !items.length,
               onclick: (e) => { e.preventDefault(); e.stopPropagation(); addStep('collection', c.id); } })),
           items.length
-            ? items.map((x) => h('div', { class: 'item' },
-              h('div', { class: 'name' }, h('b', { text: translateDisplay(x.title) }), h('span', { class: 'muted', text: `${langName(x.lang)} · ${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
-              h('button', { class: 'btn small', type: 'button', text: t('addToSequence'), onclick: () => addStep('stuti', x.id) })))
+            ? items.map((x) => {
+              const viewLabel = stutiViewsLabel(x);
+              return h('div', { class: 'item' },
+                h('div', { class: 'name' }, h('b', { text: translateDisplay(x.title) }), h('span', { class: 'muted', text: `${langName(x.lang)} · ${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}${viewLabel ? ' · ' + viewLabel : ''}` })),
+                h('button', { class: 'btn small', type: 'button', text: t('addToSequence'), onclick: () => addStep('stuti', x.id) }));
+            })
             : h('p', { class: 'muted', text: t('noStutis') })));
       });
       addBox.append(h('div', { class: 'row', style: 'margin-top:10px' }, link(t('writeNew'), '#/add', 'small ghost')));
@@ -1344,7 +1358,7 @@
         list.append(h('div', { class: 'item' },
           h('div', { class: 'name' },
             h('b', { text: translateDisplay(s.title) }),
-            h('span', { class: 'muted', text: `${langName(s.lang)} · ${s.pages.length} ${s.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
+            h('span', { class: 'muted', text: `${langName(s.lang)} · ${s.pages.length} ${s.pages.length === 1 ? t('pages') : t('pages_plural')}${stutiViewsLabel(s) ? ' · ' + stutiViewsLabel(s) : ''}` })),
           ...buttons));
       });
     }
@@ -1458,7 +1472,7 @@
       return h('div', { class: 'item' },
         h('div', { class: 'name' },
           h('b', { text: translateDisplay(x.title) }),
-          h('span', { class: 'muted', text: `${categoryName(x.category || 'stuti')} · ${langName(x.lang)} · ${authorText}${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}` })),
+          h('span', { class: 'muted', text: `${categoryName(x.category || 'stuti')} · ${langName(x.lang)} · ${authorText}${x.pages.length} ${x.pages.length === 1 ? t('pages') : t('pages_plural')}${stutiViewsLabel(x) ? ' · ' + stutiViewsLabel(x) : ''}` })),
         ...buttons.filter(Boolean));
     }
     function draw() {

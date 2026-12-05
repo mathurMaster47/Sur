@@ -14,6 +14,6 @@ The app is a static client-side site. User data is stored in browser local stora
 
 ## Anonymous stuti views
 
-Opening a public stuti in the reader sends one anonymous view increment for that stuti during that reader visit. Private stutis are not tracked, and no viewer identifier is sent. Requests use the existing Google Apps Script endpoint with a form-encoded `action=view` request.
+Opening a public stuti in the reader sends one anonymous view increment for that stuti during that reader visit. Public stuti view totals appear in the Library and collection lists beside the language and page count. Private stutis are not tracked, and no viewer identifier is sent. Requests use the existing Google Apps Script endpoint with a form-encoded `action=view` request.
 
 To enable view counting, deploy the updated script in [`google-apps-script/Code.gs`](google-apps-script/Code.gs) as the web app used by `app.js`. The script adds a `Stuti Views` sheet with an aggregate count per stuti ID. Replace the deployed script and create a new deployment version for the existing web app URL. Because the browser uses `no-cors`, it cannot verify whether an individual increment succeeded.
