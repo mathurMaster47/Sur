@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '17';
+  const APP_VERSION = '18';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -103,6 +103,7 @@
       settings: 'Settings',
       createCollection: '+ Collection',
       enterCollectionName: 'Enter collection name',
+      deleteCollectionConfirm: 'Delete collection "{}"? Its stutis will remain in your library, and this collection will be removed from your sequence.',
       wholeCollection: 'Add all',
       wholeCollectionDesc: 'Whole collection · {} stutis',
       pages: 'page',
@@ -228,6 +229,7 @@
       settings: 'सेटिंग्स',
       createCollection: '+ संग्रह',
       enterCollectionName: 'संग्रह का नाम दर्ज करें',
+      deleteCollectionConfirm: 'क्या "{}" संग्रह हटाएँ? इसकी स्तुतियाँ लाइब्रेरी में रहेंगी और यह संग्रह आपके क्रम से हट जाएगा।',
       wholeCollection: 'सब जोड़ें',
       wholeCollectionDesc: 'पूरा संग्रह · {} स्तुतियाँ',
       pages: 'पेज',
@@ -509,6 +511,38 @@
     );
     document.body.append(dialog);
     setTimeout(() => nameInput.focus(), 100);
+  }
+
+  function canDeleteCollection(collection) {
+    return !collection.builtin && collection.id !== 'c-mine' && collection.id !== CLOUD_COLLECTION_ID;
+  }
+
+  function deleteCollection(collection, onDeleted = () => {}) {
+    if (!canDeleteCollection(collection)) return;
+    const message = t('deleteCollectionConfirm').replace('{}', translateDisplay(collection.name));
+    if (!confirm(message)) return;
+
+    S.collections = S.collections.filter((item) => item.id !== collection.id);
+    let fallbackCollection = S.collections.find((item) => item.id !== CLOUD_COLLECTION_ID);
+    if (!fallbackCollection) {
+      fallbackCollection = { id: 'c-mine', name: 'My Stutis · मेरी स्तुतियाँ', builtin: false };
+      S.collections.push(fallbackCollection);
+    }
+    S.stutis.forEach((stuti) => {
+      const collectionIds = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
+      if (!collectionIds.length) collectionIds.push(fallbackCollection.id);
+      stuti.collectionId = collectionIds;
+    });
+    S.customStutis.forEach((stuti) => {
+      stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
+      if (!stuti.collectionId.length) stuti.collectionId = [fallbackCollection.id];
+    });
+    S.path = S.path.filter((step) => step.type !== 'collection' || step.id !== collection.id);
+    cleanPath();
+    saveLocal();
+    renderSequenceDock();
+    toast(`Deleted collection: ${collection.name}`);
+    onDeleted();
   }
 
   /* ---------- state ---------- */
@@ -1011,14 +1045,29 @@
         const countText = count === 1
           ? t('stutiCountSingular').replace('{}', count)
           : t('stutiCount').replace('{}', count);
-        return h('a', {
-          class: 'btn collection-tile',
-          href: '#/collection/' + encodeURIComponent(collection.id),
-          'aria-label': `${translateDisplay(collection.name)}, ${countText}`
-        },
+        const tile = h('a', {
+            class: 'btn collection-tile',
+            href: '#/collection/' + encodeURIComponent(collection.id),
+            'aria-label': `${translateDisplay(collection.name)}, ${countText}`
+          },
           h('span', { class: 'collection-tile-title', text: translateDisplay(collection.name) }),
           h('span', { class: 'collection-tile-count', text: countText }),
           h('span', { class: 'collection-tile-arrow', 'aria-hidden': 'true', text: '→' }));
+        return h('div', { class: 'collection-tile-wrap' },
+          tile,
+          canDeleteCollection(collection)
+            ? h('button', {
+              class: 'btn small ghost collection-delete',
+              type: 'button',
+              'aria-label': `${t('delete')} ${translateDisplay(collection.name)}`,
+              text: '×',
+              onclick: (event) => {
+                event.preventDefault();
+                event.stopPropagation();
+                deleteCollection(collection, () => route());
+              }
+            })
+            : null);
       }));
 
     app.append(h('div', { class: 'screen home-screen' },
@@ -1027,7 +1076,9 @@
         h('div', { class: 'logo', text: 'सुर' }),
         h('p', { class: 'muted', text: t('yourPrayers') })),
       h('section', { class: 'home-categories' },
-        h('h1', { class: 'home-section-title', text: t('chooseCollection') }),
+        h('div', { class: 'row between home-collection-heading' },
+          h('h1', { class: 'home-section-title', text: t('chooseCollection') }),
+          btn(t('createCollection'), () => showCreateCollectionDialog(() => route()), 'small ghost')),
         grid)));
   }
 
@@ -1566,6 +1617,9 @@
         const isCloud = c.id === CLOUD_COLLECTION_ID;
         const headerButtons = (term || category) ? null : h('div', { class: 'row' },
           isCloud ? btn('⟳ ' + t('update'), () => fetchCloudStutis(true), 'small') : null,
+          canDeleteCollection(c)
+            ? btn('× ' + t('delete'), () => deleteCollection(c, draw), 'small danger')
+            : null,
           h('button', { class: 'btn small', type: 'button', text: t('wholeCollection'), disabled: !items.length,
             onclick: () => { S.path.push({ type: 'collection', id: c.id }); saveLocal(); renderSequenceDock(); toast(t('addedToSur')); } }));
         list.append(h('section', { class: 'card' },

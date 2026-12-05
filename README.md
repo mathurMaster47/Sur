@@ -21,3 +21,5 @@ To enable view counting, deploy the updated script in [`google-apps-script/Code.
 The reader has a saved “Hide top controls” option to collapse the language, add, display, and appearance controls while reading.
 
 Collection pages have a separate saved “Hide top menu” control for the language switch, add-stuti shortcut, add-collection action, and Back to Home link.
+
+The Home landing page also has a “+ Collection” action. User-created collections can be deleted from Home or Library; their stutis are kept and moved to another collection if needed, and collection entries are removed from the reading sequence. Built-in and cloud collections are protected from deletion.

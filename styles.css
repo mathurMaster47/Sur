@@ -209,7 +209,11 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
 
 .home-categories { margin-top: 20px; }
 .home-section-title { margin-bottom: 12px; font-size: 1.2rem; }
+.home-collection-heading { margin-bottom: 12px; }
+.home-collection-heading .home-section-title { margin: 0; }
 .collection-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.collection-tile-wrap { position: relative; min-width: 0; }
+.collection-tile-wrap > .collection-tile { width: 100%; height: 100%; }
 .collection-tile {
   position: relative;
   min-height: 112px;
@@ -225,11 +229,12 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
   border-color: color-mix(in srgb, var(--brand) 24%, var(--line)) !important;
   color: var(--text);
 }
-.collection-tile:nth-child(4n + 2) {
+.collection-tile-wrap:nth-child(4n + 2) .collection-tile {
   background: color-mix(in srgb, var(--brand2) 12%, var(--card)) !important;
   border-color: color-mix(in srgb, var(--brand2) 24%, var(--line)) !important;
 }
 .collection-tile-title { max-width: calc(100% - 24px); font-size: 1.12rem; font-weight: 700; line-height: 1.3; }
+.collection-delete { position: absolute; top: 8px; right: 8px; min-width: 36px; min-height: 36px; padding: 4px !important; color: var(--danger); }
 .collection-tile-count { color: var(--muted); font-size: .92rem; }
 .collection-tile-arrow { position: absolute; right: 14px; bottom: 12px; font-size: 1.35rem; color: var(--brand); }
 .collection-tile:hover { border-color: var(--brand) !important; transform: translateY(-1px); }
