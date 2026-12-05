@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '19';
+  const APP_VERSION = '20';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -90,6 +90,8 @@
       delete: 'Delete',
       copy: 'Copy',
       shareLink: 'Share Link',
+      shareLinkCopied: 'Share link copied.',
+      copyLinkManually: 'Select the link and copy it.',
       exportJSON: 'Export JSON',
       importJSON: 'Import JSON',
       close: 'Close',
@@ -216,6 +218,8 @@
       delete: 'हटाएं',
       copy: 'कॉपी',
       shareLink: 'लिंक साझा करें',
+      shareLinkCopied: 'साझा करने का लिंक कॉपी हो गया।',
+      copyLinkManually: 'लिंक चुनें और कॉपी करें।',
       exportJSON: 'JSON निर्यात',
       importJSON: 'JSON आयात',
       close: 'बंद करें',
@@ -484,9 +488,126 @@
 
   function toast(msg) {
     const t = h('div', { class: 'toast', text: msg });
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-live', 'polite');
     document.body.append(t);
     setTimeout(() => t.classList.add('show'), 10);
     setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2400);
+  }
+
+  function showConfirmDialog(message, onConfirm) {
+    const titleId = 'confirm-title-' + uid();
+    const messageId = 'confirm-message-' + uid();
+    const previousFocus = document.activeElement;
+    let cancelButton;
+    let deleteButton;
+    const dialog = h('div', {
+      class: 'dialog-backdrop',
+      onclick: (event) => {
+        if (event.target === dialog) close();
+      }
+    });
+    const close = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      dialog.remove();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        close();
+      } else if (event.key === 'Tab') {
+        const first = cancelButton;
+        const last = deleteButton;
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+    cancelButton = btn(t('cancel'), close, 'ghost');
+    deleteButton = btn(t('delete'), () => {
+      close();
+      onConfirm();
+    }, 'danger');
+    dialog.append(h('section', {
+      class: 'dialog-card',
+      role: 'alertdialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+      'aria-describedby': messageId
+    },
+      h('h2', { id: titleId, text: t('delete') }),
+      h('p', { id: messageId, text: message }),
+      h('div', { class: 'row dialog-actions' }, cancelButton, deleteButton)));
+    document.addEventListener('keydown', onKeyDown);
+    document.body.append(dialog);
+    cancelButton.focus();
+  }
+
+  async function copyShareLink(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast(t('shareLinkCopied'));
+    } catch (error) {
+      console.warn('Could not copy share link:', error);
+      showShareLinkDialog(url);
+    }
+  }
+
+  function showShareLinkDialog(url) {
+    const previousFocus = document.activeElement;
+    const input = h('input', {
+      type: 'text',
+      value: url,
+      readonly: true,
+      'aria-label': t('shareLink')
+    });
+    const dialog = h('div', {
+      class: 'dialog-backdrop',
+      onclick: (event) => {
+        if (event.target === dialog) close();
+      }
+    });
+    const close = () => {
+      document.removeEventListener('keydown', onKeyDown);
+      dialog.remove();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape') close();
+    };
+    const copyButton = btn(t('copy'), async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        close();
+        toast(t('shareLinkCopied'));
+      } catch (error) {
+        console.warn('Could not copy share link from dialog:', error);
+        input.focus();
+        input.select();
+        toast(t('copyLinkManually'));
+      }
+    }, 'primary');
+    dialog.append(h('section', {
+      class: 'dialog-card',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('shareLink')
+    },
+      h('h2', { text: t('shareLink') }),
+      input,
+      h('div', { class: 'row dialog-actions' },
+        btn(t('close'), close, 'ghost'),
+        copyButton)));
+    document.addEventListener('keydown', onKeyDown);
+    document.body.append(dialog);
+    setTimeout(() => {
+      input.focus();
+      input.select();
+    }, 0);
   }
 
   function showCreateCollectionDialog(onCreated = () => {}) {
@@ -523,32 +644,32 @@
   function deleteCollection(collection, onDeleted = () => {}) {
     if (!canDeleteCollection(collection)) return;
     const message = t('deleteCollectionConfirm').replace('{}', translateDisplay(collection.name));
-    if (!confirm(message)) return;
-
-    const containedStutiIds = new Set(stutisIn(collection.id).map((stuti) => stuti.id));
-    S.collections = S.collections.filter((item) => item.id !== collection.id);
-    ensureMyStutisCollection(S.collections);
-    const customStutiIds = new Set(S.customStutis.map((stuti) => stuti.id));
-    S.stutis.forEach((stuti) => {
-      stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
-      if (containedStutiIds.has(stuti.id) || customStutiIds.has(stuti.id)) {
+    showConfirmDialog(message, () => {
+      const containedStutiIds = new Set(stutisIn(collection.id).map((stuti) => stuti.id));
+      S.collections = S.collections.filter((item) => item.id !== collection.id);
+      ensureMyStutisCollection(S.collections);
+      const customStutiIds = new Set(S.customStutis.map((stuti) => stuti.id));
+      S.stutis.forEach((stuti) => {
+        stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
+        if (containedStutiIds.has(stuti.id) || customStutiIds.has(stuti.id)) {
+          addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
+        }
+      });
+      S.customStutis.forEach((stuti) => {
+        stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
         addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
-      }
+      });
+      const retainedOverrides = S.stutis
+        .filter((stuti) => containedStutiIds.has(stuti.id) && !customStutiIds.has(stuti.id))
+        .map((stuti) => clone(stuti));
+      S.customStutis.push(...retainedOverrides);
+      S.path = S.path.filter((step) => step.type !== 'collection' || step.id !== collection.id);
+      cleanPath();
+      saveLocal();
+      renderSequenceDock();
+      toast(`Deleted collection: ${collection.name}`);
+      onDeleted();
     });
-    S.customStutis.forEach((stuti) => {
-      stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
-      addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
-    });
-    const retainedOverrides = S.stutis
-      .filter((stuti) => containedStutiIds.has(stuti.id) && !customStutiIds.has(stuti.id))
-      .map((stuti) => clone(stuti));
-    S.customStutis.push(...retainedOverrides);
-    S.path = S.path.filter((step) => step.type !== 'collection' || step.id !== collection.id);
-    cleanPath();
-    saveLocal();
-    renderSequenceDock();
-    toast(`Deleted collection: ${collection.name}`);
-    onDeleted();
   }
 
   function ensureMyStutisCollection(collections) {
@@ -1543,10 +1664,7 @@
         
         if (!s.isPrivate) {
           buttons.push(h('button', { class: 'btn small', type: 'button', text: ' ' + t('shareLink'), onclick: () => {
-            if (confirm(`Share link:\n${shareUrl}\n\nCopy to clipboard?`)) {
-              navigator.clipboard.writeText(shareUrl);
-              toast('Share link copied to clipboard!');
-            }
+            copyShareLink(shareUrl);
           }}));
         }
         
@@ -1596,10 +1714,7 @@
           draw();
         }}),
         !x.isPrivate ? h('button', { class: 'btn small', type: 'button', text: ' ' + t('shareLink'), onclick: () => {
-          if (confirm(`Share link:\n${shareUrl}\n\nCopy to clipboard?`)) {
-            navigator.clipboard.writeText(shareUrl);
-            toast('Share link copied to clipboard!');
-          }
+          copyShareLink(shareUrl);
         }}) : null
       ];
 
@@ -1612,7 +1727,7 @@
           const confirmation = isFromCloud
             ? 'Hide this cloud stuti from this device? This will not delete its row from Google Sheets.'
             : t('deleteConfirm');
-          if (confirm(confirmation)) {
+          showConfirmDialog(confirmation, () => {
             if (isCustom) {
               S.customStutis = S.customStutis.filter(s => s.id !== x.id);
             }
@@ -1629,7 +1744,7 @@
             renderSequenceDock();
             toast(isFromCloud ? 'Cloud stuti hidden on this device' : 'Stuti deleted');
             draw();
-          }
+          });
         }}));
       }
       
@@ -1926,12 +2041,6 @@
         S.stutis.push(rec);
         saveLocal();
         
-        // Show share link for public stutis
-        const shareUrl = generateShareLink(rec);
-        if (confirm(`Stuti created!\n\nShare link:\n${shareUrl}\n\nCopy to clipboard?`)) {
-          navigator.clipboard.writeText(shareUrl);
-          toast('Link copied to clipboard!');
-        }
       }
 
       location.hash = '#/library';

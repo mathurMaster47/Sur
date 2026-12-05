@@ -25,3 +25,5 @@ The reader has a saved “Hide top controls” option to collapse the language, 
 Collection pages have a separate saved “Hide top menu” control for the language switch, add-stuti shortcut, add-collection action, collection deletion, and Back to Home link.
 
 The Home landing page also has a “+ Collection” action. Deleting a collection removes it from the reading sequence, while preserving its stutis in “My Stutis.” “My Stutis” and “Community Library” cannot be deleted.
+
+Action feedback uses non-blocking toasts; destructive actions use in-app confirmation dialogs instead of browser pop-ups.
