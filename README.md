@@ -19,3 +19,5 @@ Opening a public stuti in the reader sends one anonymous view increment for that
 To enable view counting, deploy the updated script in [`google-apps-script/Code.gs`](google-apps-script/Code.gs) as the web app used by `app.js`. The script adds a `Stuti Views` sheet with aggregate counts and a `Unique Stuti Viewers` sheet with one hashed browser ID per stuti. Replace the deployed script and create a new deployment version for the existing web app URL. Because the browser uses `no-cors`, it cannot verify whether an individual increment succeeded.
 
 The reader has a saved “Hide top controls” option to collapse the language, add, display, and appearance controls while reading.
+
+Collection pages have a separate saved “Hide top menu” control for the language switch, add shortcut, and Back to Home link.

@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '15';
+  const APP_VERSION = '16';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -50,6 +50,8 @@
       removeFromYourSur: 'Remove from your Sur',
       removedFromSur: 'Removed from your Sur',
       backHome: 'Back to Home',
+      hideTopMenu: 'Hide top menu',
+      showTopMenu: 'Show top menu',
       stutiCount: '{} stutis',
       stutiCountSingular: '{} stuti',
       addToSequence: 'Add to your sequence',
@@ -173,6 +175,8 @@
       removeFromYourSur: 'अपने सुर से हटाएँ',
       removedFromSur: 'आपके सुर से हटा दिया गया',
       backHome: 'होम पर वापस जाएँ',
+      hideTopMenu: 'ऊपर का मेनू छिपाएँ',
+      showTopMenu: 'ऊपर का मेनू दिखाएँ',
       stutiCount: '{} स्तुतियाँ',
       stutiCountSingular: '{} स्तुति',
       addToSequence: 'अपने क्रम में जोड़ें',
@@ -485,7 +489,7 @@
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
     return {
       v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
-      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false, readerControlsHidden: false }
+      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false, readerControlsHidden: false, collectionMenuHidden: false }
     };
   }
 
@@ -1044,8 +1048,31 @@
     }
 
     renderItems();
-    const collectionControls = renderLangToggle();
-    collectionControls.append(link(t('backHome'), '#/', 'small ghost collection-back'));
+    const collectionMenuContent = h('div', { class: 'collection-top-menu-content', id: 'collection-top-menu-content' },
+      renderLangToggle(),
+      link(t('backHome'), '#/', 'small ghost collection-back'));
+    const collectionMenuToggle = h('button', {
+      class: 'btn small ghost collection-menu-toggle',
+      type: 'button',
+      'aria-controls': 'collection-top-menu-content',
+      'aria-expanded': String(!S.settings.collectionMenuHidden),
+      onclick: () => {
+        S.settings.collectionMenuHidden = S.settings.collectionMenuHidden !== true;
+        saveLocal();
+        updateCollectionMenuVisibility();
+      }
+    });
+    const collectionControls = h('div', { class: 'collection-top-menu' },
+      collectionMenuContent,
+      collectionMenuToggle);
+    function updateCollectionMenuVisibility() {
+      const hidden = S.settings.collectionMenuHidden === true;
+      collectionControls.classList.toggle('collection-top-menu-collapsed', hidden);
+      collectionMenuToggle.textContent = t(hidden ? 'showTopMenu' : 'hideTopMenu');
+      collectionMenuToggle.setAttribute('aria-expanded', String(!hidden));
+      collectionMenuToggle.setAttribute('aria-label', t(hidden ? 'showTopMenu' : 'hideTopMenu'));
+    }
+    updateCollectionMenuVisibility();
     app.append(h('div', { class: 'screen collection-screen' },
       collectionControls,
       h('div', { class: 'hero collection-hero' },

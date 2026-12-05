@@ -234,6 +234,33 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
 .collection-tile-arrow { position: absolute; right: 14px; bottom: 12px; font-size: 1.35rem; color: var(--brand); }
 .collection-tile:hover { border-color: var(--brand) !important; transform: translateY(-1px); }
 .collection-hero { padding: 6px 0 0; }
+.screen > .collection-top-menu {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+  margin: -4px 0 14px;
+}
+.collection-top-menu-content {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+.collection-top-menu-content .lang-toggle {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 6px;
+  width: max-content;
+}
+.collection-menu-toggle { min-height: 40px; }
+.collection-top-menu-collapsed .collection-top-menu-content { display: none; }
+.collection-top-menu-collapsed { margin-bottom: 10px !important; }
 .collection-title { margin: 0 0 8px; }
 .collection-back { margin: 0; }
 .collection-count { margin: 8px 0 12px; }
