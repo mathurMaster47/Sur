@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '12';
+  const APP_VERSION = '13';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -149,7 +149,9 @@
       cloudUpdateFailed: 'Failed to update Cloud Community',
       viewCount: '{} views',
       viewCountSingular: '{} view',
-      uniqueViewCount: '{} unique viewers'
+      uniqueViewCount: '{} unique viewers',
+      hideReaderControls: 'Hide top controls',
+      showReaderControls: 'Show top controls'
     },
     hi: {
       start: 'शुरू',
@@ -270,7 +272,9 @@
       cloudUpdateFailed: 'क्लाउड कम्युनिटी अपडेट करने में विफल',
       viewCount: '{} बार देखा गया',
       viewCountSingular: '{} बार देखा गया',
-      uniqueViewCount: '{} अलग दर्शक'
+      uniqueViewCount: '{} अलग दर्शक',
+      hideReaderControls: 'ऊपर के विकल्प छिपाएँ',
+      showReaderControls: 'ऊपर के विकल्प दिखाएँ'
     }
   };
 
@@ -481,7 +485,7 @@
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
     return {
       v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
-      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false }
+      settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false, readerControlsHidden: false }
     };
   }
 
@@ -1251,7 +1255,19 @@
     }
     const setSize = (d) => { S.settings.size = Math.max(14, Math.min(48, S.settings.size + d)); saveLocal(); draw(); };
 
-    const topbar = h('div', { class: 'topbar' },
+    const topbar = h('div', { class: 'topbar' });
+    const controlsToggle = h('button', {
+      class: 'btn small ghost reader-controls-toggle',
+      type: 'button',
+      'aria-controls': 'reader-controls-content',
+      'aria-expanded': String(!S.settings.readerControlsHidden),
+      onclick: () => {
+        S.settings.readerControlsHidden = S.settings.readerControlsHidden !== true;
+        saveLocal();
+        updateReaderControlsVisibility();
+      }
+    });
+    const controlsContent = h('div', { class: 'reader-controls-content', id: 'reader-controls-content' },
       h('div', { class: 'row between reader-controls' },
         renderLangToggle(),
         h('div', { class: 'row reader-actions' },
@@ -1267,9 +1283,20 @@
           h('button', { class: 'btn small', type: 'button', text: S.settings.theme === 'dark' ? '☀' : '☾',
             onclick: (e) => { S.settings.theme = S.settings.theme === 'dark' ? 'light' : 'dark'; saveLocal(); applyTheme(); e.currentTarget.textContent = S.settings.theme === 'dark' ? '☀' : '☾'; }
           }))),
-      h('div', { style: 'margin-top:8px' }, titleEl, subEl),
+      h('div', { class: 'reader-title' }, titleEl, subEl),
       h('div', { class: 'progress' }, fill),
       h('div', { class: 'tools' }, viewSeg));
+    topbar.append(controlsToggle, controlsContent);
+
+    function updateReaderControlsVisibility() {
+      const hidden = S.settings.readerControlsHidden === true;
+      topbar.classList.toggle('reader-controls-collapsed', hidden);
+      controlsToggle.textContent = t(hidden ? 'showReaderControls' : 'hideReaderControls');
+      controlsToggle.setAttribute('aria-expanded', String(!hidden));
+      controlsToggle.setAttribute('aria-label', t(hidden ? 'showReaderControls' : 'hideReaderControls'));
+    }
+
+    updateReaderControlsVisibility();
     const bottom = h('div', { class: 'bottombar' }, prevBtn, pageLabel, nextBtn);
     app.append(h('div', { class: 'reader' }, topbar, stage, bottom));
 

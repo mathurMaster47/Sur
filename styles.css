@@ -139,6 +139,11 @@ body.reading #sequence-dock { bottom: var(--dock-lower-bar-height, 68px); }
 /* reader */
 .reader { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
 .topbar { position: sticky; top: 0; background: var(--bg); z-index: 4; padding: 10px 14px 8px; border-bottom: 1px solid var(--line); }
+.reader-controls-toggle { display: block; min-height: 38px; margin: 0 0 6px auto; }
+.reader-controls-collapsed { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }
+.reader-controls-collapsed .reader-controls-toggle { width: 100%; justify-content: flex-start; margin: 0; }
+.reader-controls-collapsed .reader-controls-content { display: none; }
+.reader-title { margin-top: 8px; }
 .topbar .ttl { font-weight: 700; font-size: 1.05rem; overflow-wrap: anywhere; }
 .progress { height: 4px; background: var(--card2); border-radius: 4px; margin-top: 8px; overflow: hidden; }
 .progress > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .25s; }
