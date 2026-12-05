@@ -4,10 +4,12 @@ function doGet(e) {
   const headers = data[0] || [];
   const rows = data.slice(1);
   const viewCounts = getStutiViewCounts_();
+  const uniqueViewCounts = getUniqueStutiViewCounts_();
   const stutis = rows.map((row) => {
     const stuti = {};
     headers.forEach((header, i) => { stuti[header] = row[i]; });
     stuti.views = viewCounts[stuti.id] || 0;
+    stuti.uniqueViews = uniqueViewCounts[stuti.id] || 0;
     return stuti;
   });
 
@@ -19,7 +21,7 @@ function doPost(e) {
   const params = e.parameter || {};
 
   if (params.action === 'view' && params.id) {
-    incrementStutiView_(params.id);
+    recordStutiView_(params.id, params.visitor_id || '');
     return jsonOutput_({ success: true });
   }
 
@@ -70,27 +72,47 @@ function doPost(e) {
   return jsonOutput_({ success: true, created: true });
 }
 
-function incrementStutiView_(id) {
+function recordStutiView_(id, visitorId) {
+  const stutiId = String(id);
+  const rawBrowserId = String(visitorId || '');
+  const browserId = rawBrowserId && rawBrowserId.length <= 128
+    ? hashVisitorId_(rawBrowserId)
+    : '';
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const sheet = getStutiViewsSheet_();
-    const lastRow = sheet.getLastRow();
-    const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 2).getValues() : [];
+    incrementCount_(getStutiViewsSheet_(), stutiId, 1);
 
-    for (let i = 0; i < rows.length; i++) {
-      if (String(rows[i][0]) === String(id)) {
-        const count = Number(rows[i][1]) || 0;
-        sheet.getRange(i + 2, 2).setValue(count + 1);
-        sheet.getRange(i + 2, 3).setValue(new Date());
-        return;
-      }
+    if (browserId) {
+      const sheet = getUniqueStutiViewersSheet_();
+      const lastRow = sheet.getLastRow();
+      const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 2).getValues() : [];
+      const alreadyCounted = rows.some((row) =>
+        String(row[0]) === stutiId && String(row[1]) === browserId);
+      if (!alreadyCounted) sheet.appendRow([stutiId, browserId, new Date()]);
     }
-
-    sheet.appendRow([String(id), 1, new Date()]);
   } finally {
     lock.releaseLock();
   }
+}
+
+function incrementCount_(sheet, id, amount) {
+  const lastRow = sheet.getLastRow();
+  const rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, 2).getValues() : [];
+  for (let i = 0; i < rows.length; i++) {
+    if (String(rows[i][0]) === id) {
+      const count = Number(rows[i][1]) || 0;
+      sheet.getRange(i + 2, 2).setValue(count + amount);
+      sheet.getRange(i + 2, 3).setValue(new Date());
+      return;
+    }
+  }
+  sheet.appendRow([id, amount, new Date()]);
+}
+
+function hashVisitorId_(visitorId) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, visitorId);
+  return bytes.map((byte) => ('0' + (byte & 0xFF).toString(16)).slice(-2)).join('');
 }
 
 function getStutiViewCounts_() {
@@ -100,6 +122,19 @@ function getStutiViewCounts_() {
   const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
   const counts = {};
   rows.forEach((row) => { counts[String(row[0])] = Number(row[1]) || 0; });
+  return counts;
+}
+
+function getUniqueStutiViewCounts_() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Unique Stuti Viewers');
+  if (!sheet || sheet.getLastRow() < 2) return {};
+
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues();
+  const counts = {};
+  rows.forEach((row) => {
+    const id = String(row[0]);
+    counts[id] = (counts[id] || 0) + 1;
+  });
   return counts;
 }
 
@@ -132,6 +167,18 @@ function getStutiViewsSheet_() {
     sheet.appendRow(['id', 'views', 'updated_at']);
   } else if (sheet.getLastRow() === 0) {
     sheet.appendRow(['id', 'views', 'updated_at']);
+  }
+  return sheet;
+}
+
+function getUniqueStutiViewersSheet_() {
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  let sheet = spreadsheet.getSheetByName('Unique Stuti Viewers');
+  if (!sheet) {
+    sheet = spreadsheet.insertSheet('Unique Stuti Viewers');
+    sheet.appendRow(['stuti_id', 'browser_id', 'first_viewed_at']);
+  } else if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['stuti_id', 'browser_id', 'first_viewed_at']);
   }
   return sheet;
 }

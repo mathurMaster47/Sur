@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '11';
+  const APP_VERSION = '12';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -148,7 +148,8 @@
       cloudUpdated: 'Cloud Community stutis updated!',
       cloudUpdateFailed: 'Failed to update Cloud Community',
       viewCount: '{} views',
-      viewCountSingular: '{} view'
+      viewCountSingular: '{} view',
+      uniqueViewCount: '{} unique viewers'
     },
     hi: {
       start: 'शुरू',
@@ -268,7 +269,8 @@
       cloudUpdated: 'क्लाउड कम्युनिटी स्तुतियाँ अपडेट हुईं!',
       cloudUpdateFailed: 'क्लाउड कम्युनिटी अपडेट करने में विफल',
       viewCount: '{} बार देखा गया',
-      viewCountSingular: '{} बार देखा गया'
+      viewCountSingular: '{} बार देखा गया',
+      uniqueViewCount: '{} अलग दर्शक'
     }
   };
 
@@ -675,7 +677,8 @@
           collectionId: CLOUD_COLLECTION_ID,
           pages,
           isPublic: true,
-          views: Math.max(0, Number(row.views) || 0)
+          views: Math.max(0, Number(row.views) || 0),
+          uniqueViews: Math.max(0, Number(row.uniqueViews ?? row.unique_views) || 0)
         });
       }
 
@@ -743,12 +746,29 @@
   function recordStutiView(stuti) {
     if (!isPublicStuti(stuti) || !stuti.id) return;
     const body = new URLSearchParams({ action: 'view', id: stuti.id });
+    const visitorId = getVisitorId();
+    if (visitorId) body.set('visitor_id', visitorId);
     fetch(GOOGLE_SCRIPT_URL, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
       body
     }).catch((error) => console.warn('Could not record stuti view:', error));
+  }
+
+  function getVisitorId() {
+    const key = 'sur.visitor.v1';
+    try {
+      let visitorId = localStorage.getItem(key);
+      if (!visitorId) {
+        visitorId = uid();
+        localStorage.setItem(key, visitorId);
+      }
+      return visitorId;
+    } catch (error) {
+      console.warn('Could not save anonymous visitor ID:', error);
+      return '';
+    }
   }
 
   function checkImportLink() {
@@ -819,7 +839,10 @@
   const stutiViewsLabel = (stuti) => {
     if (!isPublicStuti(stuti)) return '';
     const views = Math.max(0, Math.floor(Number(stuti.views) || 0));
-    return (views === 1 ? t('viewCountSingular') : t('viewCount')).replace('{}', views);
+    const uniqueViews = Math.max(0, Math.floor(Number(stuti.uniqueViews) || 0));
+    const viewLabel = (views === 1 ? t('viewCountSingular') : t('viewCount')).replace('{}', views);
+    const uniqueLabel = t('uniqueViewCount').replace('{}', uniqueViews);
+    return `${viewLabel} · ${uniqueLabel}`;
   };
   const stutisIn = (cid) => cid === CLOUD_COLLECTION_ID
     ? S.stutis.filter(isPublicStuti)
