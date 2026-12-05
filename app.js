@@ -10,8 +10,10 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '18';
+  const APP_VERSION = '19';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
+  const MY_STUTIS_COLLECTION_ID = 'c-mine';
+  const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
     ['hi', 'Hindi', 'हिन्दी'], ['sa', 'Sanskrit', 'संस्कृत'], ['mr', 'Marathi', 'मराठी'],
@@ -147,9 +149,9 @@
       addAtLeastOnePage: 'Add at least one page',
       pleaseEnterAuthor: 'Please enter your name for publishing',
       update: 'Update',
-      updatingCloud: 'Updating Cloud Community...',
-      cloudUpdated: 'Cloud Community stutis updated!',
-      cloudUpdateFailed: 'Failed to update Cloud Community',
+      updatingCloud: 'Updating Community Library...',
+      cloudUpdated: 'Community Library stutis updated!',
+      cloudUpdateFailed: 'Failed to update Community Library',
       viewCount: '{} views',
       viewCountSingular: '{} view',
       uniqueViewCount: '{} unique viewers',
@@ -312,7 +314,8 @@
     'Ganesh Ji': 'गणेश जी',
     'Navratri Stuti': 'नवरात्रि स्तुति',
     'Raj Bhog': 'राज भोग',
-    'Cloud Community Library': 'क्लाउड कम्युनिटी लाइब्रेरी',
+    'Community Library': 'कम्युनिटी लाइब्रेरी',
+    'Cloud Community Library': 'कम्युनिटी लाइब्रेरी',
     'Update': 'अपडेट',
     'My Stutis': 'मेरी स्तुतियाँ',
     'By': 'द्वारा',
@@ -341,7 +344,8 @@
     'गणेश जी': 'Ganesh Ji',
     'नवरात्रि स्तुति': 'Navratri Stuti',
     'राज भोग': 'Raj Bhog',
-    'क्लाउड कम्युनिटी लाइब्रेरी': 'Cloud Community Library',
+    'कम्युनिटी लाइब्रेरी': 'Community Library',
+    'क्लाउड कम्युनिटी लाइब्रेरी': 'Community Library',
     'अपडेट': 'Update',
     'मेरी स्तुतियाँ': 'My Stutis',
     'द्वारा': 'By',
@@ -403,7 +407,6 @@
     // 3. For custom English to Hindi phrases
     if (lang === 'hi' && !isHindi) {
       const wordsToHindi = [
-        ['Cloud Community Library', 'क्लाउड कम्युनिटी लाइब्रेरी'],
         ['Community Library', 'कम्युनिटी लाइब्रेरी'],
         ['Navratri Stuti', 'नवरात्रि स्तुति'],
         ['Ganesh Ji', 'गणेश जी'],
@@ -514,7 +517,7 @@
   }
 
   function canDeleteCollection(collection) {
-    return !collection.builtin && collection.id !== 'c-mine' && collection.id !== CLOUD_COLLECTION_ID;
+    return collection.id !== MY_STUTIS_COLLECTION_ID && collection.id !== CLOUD_COLLECTION_ID;
   }
 
   function deleteCollection(collection, onDeleted = () => {}) {
@@ -522,21 +525,24 @@
     const message = t('deleteCollectionConfirm').replace('{}', translateDisplay(collection.name));
     if (!confirm(message)) return;
 
+    const containedStutiIds = new Set(stutisIn(collection.id).map((stuti) => stuti.id));
     S.collections = S.collections.filter((item) => item.id !== collection.id);
-    let fallbackCollection = S.collections.find((item) => item.id !== CLOUD_COLLECTION_ID);
-    if (!fallbackCollection) {
-      fallbackCollection = { id: 'c-mine', name: 'My Stutis · मेरी स्तुतियाँ', builtin: false };
-      S.collections.push(fallbackCollection);
-    }
+    ensureMyStutisCollection(S.collections);
+    const customStutiIds = new Set(S.customStutis.map((stuti) => stuti.id));
     S.stutis.forEach((stuti) => {
-      const collectionIds = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
-      if (!collectionIds.length) collectionIds.push(fallbackCollection.id);
-      stuti.collectionId = collectionIds;
+      stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
+      if (containedStutiIds.has(stuti.id) || customStutiIds.has(stuti.id)) {
+        addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
+      }
     });
     S.customStutis.forEach((stuti) => {
       stuti.collectionId = ensureArray(stuti.collectionId).filter((id) => id !== collection.id);
-      if (!stuti.collectionId.length) stuti.collectionId = [fallbackCollection.id];
+      addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
     });
+    const retainedOverrides = S.stutis
+      .filter((stuti) => containedStutiIds.has(stuti.id) && !customStutiIds.has(stuti.id))
+      .map((stuti) => clone(stuti));
+    S.customStutis.push(...retainedOverrides);
     S.path = S.path.filter((step) => step.type !== 'collection' || step.id !== collection.id);
     cleanPath();
     saveLocal();
@@ -545,9 +551,25 @@
     onDeleted();
   }
 
+  function ensureMyStutisCollection(collections) {
+    let collection = collections.find((item) => item.id === MY_STUTIS_COLLECTION_ID);
+    if (!collection) {
+      collection = { id: MY_STUTIS_COLLECTION_ID, name: MY_STUTIS_COLLECTION_NAME, builtin: false };
+      collections.push(collection);
+    }
+    collection.name = MY_STUTIS_COLLECTION_NAME;
+    collection.builtin = false;
+    return collection;
+  }
+
+  function addCollectionMembership(stuti, collectionId) {
+    stuti.collectionId = [...new Set([...ensureArray(stuti.collectionId), collectionId])];
+  }
+
   /* ---------- state ---------- */
   function fresh() {
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
+    ensureMyStutisCollection(seed.collections);
     return {
       v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
       settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false, readerControlsHidden: false, collectionMenuHidden: false }
@@ -564,8 +586,16 @@
         d.settings = Object.assign(fresh().settings, d.settings || {});
         // Remove old authorName from settings for backwards compatibility
         if (d.settings.authorName) delete d.settings.authorName;
+        d.collections = Array.isArray(d.collections) ? d.collections : fresh().collections;
+        d.stutis = Array.isArray(d.stutis) ? d.stutis : [];
         d.customStutis = Array.isArray(d.customStutis) ? d.customStutis : [];
         d.deletedSeedIds = Array.isArray(d.deletedSeedIds) ? d.deletedSeedIds : [];
+        ensureMyStutisCollection(d.collections);
+        const customStutiIds = new Set(d.customStutis.map((stuti) => stuti.id));
+        d.customStutis.forEach((stuti) => addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID));
+        d.stutis.forEach((stuti) => {
+          if (customStutiIds.has(stuti.id)) addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
+        });
 
         // Filter out deleted seed stutis
         if (d.deletedSeedIds.length > 0) {
@@ -669,7 +699,11 @@
       }
 
       const oldCustomIds = new Set(S.customStutis.map(stuti => stuti.id));
-      S.customStutis = customStutis;
+      ensureMyStutisCollection(S.collections);
+      S.customStutis = customStutis.map((stuti) => {
+        addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID);
+        return stuti;
+      });
       S.deletedSeedIds = deletedSeedIds;
       S.settings = Object.assign(fresh().settings, settings);
       S.path = path;
@@ -854,7 +888,7 @@
           const imported = clone(decoded);
           imported.id = uid(); // Generate new ID
           imported.isPrivate = true;
-          imported.collectionId = S.collections.find((c) => !c.builtin)?.id || S.collections[0].id;
+          imported.collectionId = [MY_STUTIS_COLLECTION_ID];
           
           S.customStutis.push(imported);
           S.stutis.push(imported);
@@ -919,9 +953,13 @@
   const collectionsOf = (stuti) => ensureArray(stuti.collectionId).map(colOf).filter(Boolean);
   const editableCollections = () => S.collections.filter((c) => c.id !== 'cloud-collection');
   function ensureCloudCollection() {
-    if (!S.collections.some((collection) => collection.id === CLOUD_COLLECTION_ID)) {
-      S.collections.push({ id: CLOUD_COLLECTION_ID, name: 'Cloud Community Library', builtin: false });
+    let collection = S.collections.find((item) => item.id === CLOUD_COLLECTION_ID);
+    if (!collection) {
+      collection = { id: CLOUD_COLLECTION_ID, name: 'Community Library', builtin: false };
+      S.collections.push(collection);
     }
+    collection.name = 'Community Library';
+    collection.builtin = false;
   }
   const langName = (c) => {
     const lang = (LANGS.find((l) => l[0] === c) || [c, c])[1];
@@ -1129,6 +1167,9 @@
     const collectionMenuContent = h('div', { class: 'collection-top-menu-content', id: 'collection-top-menu-content' },
       renderLangToggle(),
       btn(t('createCollection'), () => showCreateCollectionDialog(), 'small ghost'),
+      canDeleteCollection(collection)
+        ? btn(t('delete'), () => deleteCollection(collection, () => { location.hash = '#/'; }), 'small danger')
+        : null,
       link(t('backHome'), '#/', 'small ghost collection-back'));
     const collectionMenuToggle = h('button', {
       class: 'btn small ghost collection-menu-toggle',
@@ -1490,11 +1531,8 @@
             const copy = clone(s);
             copy.id = uid();
             copy.isPrivate = true;
-            copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== 'cloud-collection');
-            if (!copy.collectionId.length) {
-              const mine = S.collections.find((c) => !c.builtin) || S.collections[0];
-              copy.collectionId = [mine.id];
-            }
+            copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== CLOUD_COLLECTION_ID);
+            addCollectionMembership(copy, MY_STUTIS_COLLECTION_ID);
             S.customStutis.push(copy);
             S.stutis.push(copy);
             saveLocal();
@@ -1549,11 +1587,8 @@
           const copy = clone(x);
           copy.id = uid();
           copy.isPrivate = true;
-          copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== 'cloud-collection');
-          if (!copy.collectionId.length) {
-            const mine = S.collections.find((c) => !c.builtin) || S.collections[0];
-            copy.collectionId = [mine.id];
-          }
+          copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== CLOUD_COLLECTION_ID);
+          addCollectionMembership(copy, MY_STUTIS_COLLECTION_ID);
           S.customStutis.push(copy);
           S.stutis.push(copy);
           saveLocal();
@@ -1661,6 +1696,7 @@
       : { id: uid(), title: '', deity: '', category: 'stuti', lang: 'hi', isPrivate: false, authorName: '', collectionId: [mine.id], pages: [{ text: '', translit: null }] };
     d.collectionId = ensureArray(d.collectionId).filter((collectionId) => collectionId !== 'cloud-collection');
     if (!d.collectionId.length) d.collectionId = [mine.id];
+    addCollectionMembership(d, MY_STUTIS_COLLECTION_ID);
     if (isAdminEditing && !isCloudItem && !isLocallyEditable) d.isPrivate = true;
 
     const pagesBox = h('div');
@@ -1691,7 +1727,8 @@
         const checkbox = h('input', {
           type: 'checkbox',
           value: c.id,
-          checked: selectedIds.includes(c.id),
+          checked: c.id === MY_STUTIS_COLLECTION_ID || selectedIds.includes(c.id),
+          disabled: c.id === MY_STUTIS_COLLECTION_ID,
           onchange: (e) => {
             const nextIds = ensureArray(d.collectionId).filter((id) => id !== c.id);
             if (e.target.checked) nextIds.push(c.id);
@@ -1844,9 +1881,11 @@
         category: d.category,
         lang: d.lang,
         authorName: d.isPrivate ? 'Local User' : d.authorName.trim(),
-        collectionId: d.isPrivate
-          ? ensureArray(d.collectionId)
-          : [...new Set([...ensureArray(d.collectionId), CLOUD_COLLECTION_ID])],
+        collectionId: [...new Set([
+          ...ensureArray(d.collectionId),
+          MY_STUTIS_COLLECTION_ID,
+          ...(!d.isPrivate ? [CLOUD_COLLECTION_ID] : [])
+        ])],
         pages,
         isPrivate: d.isPrivate,
         updated: Date.now()

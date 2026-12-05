@@ -8,6 +8,8 @@ Sur is a browser-based devotional reading library. Build a reading sequence from
 - Organize stutis by category: Stuti, Aarti, Chalisa, Bhajan, Mantra, or Other.
 - Search the library and filter it by category.
 - Share public stutis with share links, or publish them through the configured Google Apps Script endpoint.
+- Keep every locally created, copied, or imported stuti in the protected “My Stutis” collection, alongside any other selected collections.
+- Delete any collection except “My Stutis” and “Community Library”; stutis in a deleted collection are retained in “My Stutis.”
 - Start with empty collections and save private stutis and preferences in this browser.
 
 The app is a static client-side site. User data is stored in browser local storage; cloud publishing requires the Google Apps Script endpoint configured in `app.js`.
@@ -20,6 +22,6 @@ To enable view counting, deploy the updated script in [`google-apps-script/Code.
 
 The reader has a saved “Hide top controls” option to collapse the language, add, display, and appearance controls while reading.
 
-Collection pages have a separate saved “Hide top menu” control for the language switch, add-stuti shortcut, add-collection action, and Back to Home link.
+Collection pages have a separate saved “Hide top menu” control for the language switch, add-stuti shortcut, add-collection action, collection deletion, and Back to Home link.
 
-The Home landing page also has a “+ Collection” action. User-created collections can be deleted from Home or Library; their stutis are kept and moved to another collection if needed, and collection entries are removed from the reading sequence. Built-in and cloud collections are protected from deletion.
+The Home landing page also has a “+ Collection” action. Deleting a collection removes it from the reading sequence, while preserving its stutis in “My Stutis.” “My Stutis” and “Community Library” cannot be deleted.
