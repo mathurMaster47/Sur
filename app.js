@@ -5,7 +5,7 @@
   'use strict';
 
   /* ---------- constants ---------- */
-  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbysgs28K4ok3xVqmzyI8LrzksoOs3UA0AoxUc9hWtZhwgUf6tvksfkGSDTs98DHk72q/exec';
+  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxOISRTHOTSNI1zBageSWrnXIUDBvGLCRVB8JC5kZoj0UISEP1YLGpWSP9zoDW7T7yJ/exec';
 
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
