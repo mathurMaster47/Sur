@@ -5,12 +5,12 @@
   'use strict';
 
   /* ---------- constants ---------- */
-  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzcJxJdTf5YpM4p-Evf-kO8EBNqTp_vFfR8DTMc23D7K0ny-LgHn4Q2aS4p1ev6XSlm/exec';
+  const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbysgs28K4ok3xVqmzyI8LrzksoOs3UA0AoxUc9hWtZhwgUf6tvksfkGSDTs98DHk72q/exec';
 
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '9';
+  const APP_VERSION = '10';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -735,6 +735,17 @@
     }
   }
 
+  function recordStutiView(stuti) {
+    if (!isPublicStuti(stuti) || !stuti.id) return;
+    const body = new URLSearchParams({ action: 'view', id: stuti.id });
+    fetch(GOOGLE_SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+      body
+    }).catch((error) => console.warn('Could not record stuti view:', error));
+  }
+
   function checkImportLink() {
     const params = new URLSearchParams(window.location.search);
     const sharedData = params.get('share');
@@ -846,9 +857,16 @@
   /* ---------- router ---------- */
   let cleanups = [];
   let sudoMode = false;
+  let readerViewRoute = null;
+  let recordedReaderViews = new Set();
   function route() {
     cleanups.forEach((f) => { try { f(); } catch (e) {} });
     cleanups = [];
+    const routeHash = location.hash || '#/';
+    if (routeHash !== readerViewRoute) {
+      readerViewRoute = routeHash;
+      recordedReaderViews = new Set();
+    }
     document.body.classList.remove('reading');
     applyTheme();
     const hash = location.hash.slice(1) || '/';
@@ -879,7 +897,7 @@
         location.hash = '#/library';
       }
     }
-    else if (path === '/read') viewRead(app, params);
+    else if (path === '/read') viewRead(app, params, recordedReaderViews);
     else if (path === '/settings') viewSettings(app);
     else viewHome(app);
     renderSequenceDock();
@@ -1160,7 +1178,7 @@
   }
 
   /* ---------- Reader ---------- */
-  function viewRead(app, params) {
+  function viewRead(app, params, recordedViews) {
     const single = params.get('s');
     const queue = single ? [stutiOf(single)].filter(Boolean) : buildQueue();
     if (!queue.length) {
@@ -1241,7 +1259,7 @@
         }
         stage.append(h('div', { class: 'done' }, h('h2', { text: t('completed') }),
           h('div', { class: 'row', style: 'justify-content:center' },
-            btn(t('startAgain'), () => { qi = 0; pi = 0; done = false; draw(); }, 'primary'),
+            btn(t('startAgain'), () => { qi = 0; pi = 0; done = false; recordedViews.clear(); draw(); }, 'primary'),
             link(t('chooseAnother'), '#/select', 'ghost'),
             link(t('home'), '#/', 'ghost'))));
         fill.style.width = '100%'; titleEl.textContent = t('completed'); subEl.textContent = '';
@@ -1249,6 +1267,11 @@
         return;
       }
       const st = queue[qi], pg = st.pages[pi];
+      const viewKey = `${qi}:${st.id}`;
+      if (!recordedViews.has(viewKey)) {
+        recordedViews.add(viewKey);
+        recordStutiView(st);
+      }
       if (!single) {
         S.pos = { sid: st.id, qi, pi };
         saveLocal();
