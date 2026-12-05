@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '13';
+  const APP_VERSION = '14';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
@@ -1047,12 +1047,12 @@
     app.append(h('div', { class: 'screen collection-screen' },
       renderLangToggle(),
       h('div', { class: 'hero collection-hero' },
-        h('div', { class: 'logo', text: 'सुर' }),
-        h('h1', { text: translateDisplay(collection.name) })),
-      link(t('backHome'), '#/', 'small ghost collection-back'),
+        h('div', { class: 'logo', text: 'सुर' })),
       count
         ? h('p', { class: 'muted collection-count', text: countText })
         : h('p', { class: 'muted collection-empty', text: t('noStutis') }),
+      h('h1', { class: 'collection-title', text: translateDisplay(collection.name) }),
+      link(t('backHome'), '#/', 'small ghost collection-back'),
       list));
   }
 
