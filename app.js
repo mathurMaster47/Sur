@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '22';
+  const APP_VERSION = '23';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -96,6 +96,8 @@
       whatsappShare: 'Share on WhatsApp',
       shareLinkCopied: 'Share link copied.',
       shareLinkInvalid: 'This share link is incomplete or invalid. Ask the sender to share it again.',
+      shareLinkUnsupported: 'This share link needs a newer browser. Update your browser and try again.',
+      shareLinkGenerationFailed: 'Could not prepare the share link. Please try again.',
       copyLinkManually: 'Select the link and copy it.',
       exportJSON: 'Export JSON',
       importJSON: 'Import JSON',
@@ -240,6 +242,8 @@
       whatsappShare: 'WhatsApp पर साझा करें',
       shareLinkCopied: 'साझा करने का लिंक कॉपी हो गया।',
       shareLinkInvalid: 'यह साझा लिंक अधूरा या अमान्य है। भेजने वाले से इसे फिर से साझा करने को कहें।',
+      shareLinkUnsupported: 'इस साझा लिंक के लिए नया ब्राउज़र चाहिए। कृपया अपना ब्राउज़र अपडेट करें।',
+      shareLinkGenerationFailed: 'साझा लिंक तैयार नहीं हो सका। कृपया फिर से कोशिश करें।',
       copyLinkManually: 'लिंक चुनें और कॉपी करें।',
       exportJSON: 'JSON निर्यात',
       importJSON: 'JSON आयात',
@@ -606,7 +610,30 @@
     }
   }
 
-  function whatsappShareButton(stuti, shareUrl) {
+  async function copyStutiShareLink(stuti) {
+    try {
+      await copyShareLink(await generateShareLink(stuti));
+    } catch (error) {
+      console.error('Could not prepare stuti share link:', error);
+      toast(t('shareLinkGenerationFailed'));
+    }
+  }
+
+  async function shareStutiOnWhatsApp(stuti, popup) {
+    try {
+      const shareUrl = await generateShareLink(stuti);
+      const message = `${translateDisplay(stuti.title)}\n${shareUrl}`;
+      const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      if (popup) popup.location.replace(whatsappUrl);
+      else window.location.href = whatsappUrl;
+    } catch (error) {
+      popup?.close();
+      console.error('Could not prepare stuti WhatsApp share:', error);
+      toast(t('shareLinkGenerationFailed'));
+    }
+  }
+
+  function whatsappShareButton(stuti) {
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('viewBox', '0 0 24 24');
     icon.setAttribute('aria-hidden', 'true');
@@ -617,14 +644,15 @@
     const phone = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     phone.setAttribute('d', 'M7.4 8.2c.4 3.6 4.8 8 8.4 8.4l1.2-1.5-2.2-1.1-1.2.9a8.4 8.4 0 0 1-3.3-3.3l.9-1.2-1.1-2.2Z');
     icon.append(bubble, phone);
-    const message = `${translateDisplay(stuti.title)}\n${shareUrl}`;
     return h('a', {
       class: 'btn small icon-button whatsapp-share',
-      href: `https://wa.me/?text=${encodeURIComponent(message)}`,
-      target: '_blank',
-      rel: 'noopener noreferrer',
+      href: '#',
       title: t('whatsappShare'),
-      'aria-label': t('whatsappShare')
+      'aria-label': t('whatsappShare'),
+      onclick: (event) => {
+        event.preventDefault();
+        shareStutiOnWhatsApp(stuti, window.open('about:blank', '_blank'));
+      }
     }, icon);
   }
 
@@ -1223,7 +1251,7 @@
     }
   }
 
-  function checkImportLink() {
+  async function checkImportLink() {
     const queryParams = new URLSearchParams(window.location.search);
     const hashQuery = window.location.hash.includes('?')
       ? window.location.hash.slice(window.location.hash.indexOf('?') + 1)
@@ -1231,7 +1259,7 @@
     const sharedData = queryParams.get('share') || new URLSearchParams(hashQuery).get('share');
     if (sharedData) {
       try {
-        const decoded = decodeShareData(sharedData);
+        const decoded = await decodeShareData(sharedData);
         if (decoded && typeof decoded.title === 'string' && Array.isArray(decoded.pages)
           && decoded.pages.length && decoded.pages.every((page) => page && typeof page.text === 'string')) {
           // Import as private local copy
@@ -1254,14 +1282,18 @@
         }
       } catch (e) {
         console.error('Import error:', e);
-        toast(t('shareLinkInvalid'));
+        toast(e.message === 'Share-link compression is not supported.'
+          ? t('shareLinkUnsupported')
+          : t('shareLinkInvalid'));
       }
     }
   }
 
-  function decodeShareData(value) {
+  async function decodeShareData(value) {
     const raw = String(value);
-    const variants = [...new Set([raw.replace(/\s/g, ''), raw.replace(/ /g, '+')])];
+    const compressed = raw.startsWith('z1_');
+    const encoded = compressed ? raw.slice(3) : raw;
+    const variants = [...new Set([encoded.replace(/\s/g, ''), encoded.replace(/ /g, '+')])];
     let lastError = new Error('Invalid share data');
     for (const variant of variants) {
       const base64Url = variant.replace(/[^A-Za-z0-9_+\/-]/g, '');
@@ -1269,7 +1301,14 @@
       if (!base64 || base64.length % 4 === 1) continue;
       try {
         const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
-        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        let bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        if (compressed) {
+          if (typeof DecompressionStream !== 'function') {
+            throw new Error('Share-link compression is not supported.');
+          }
+          const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+          bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+        }
         return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
       } catch (error) {
         lastError = error;
@@ -1278,7 +1317,7 @@
     throw lastError;
   }
 
-  function generateShareLink(stuti) {
+  async function generateShareLink(stuti) {
     const exportData = {
       title: stuti.title,
       deity: stuti.deity,
@@ -1287,11 +1326,20 @@
       authorName: stuti.authorName,
       pages: stuti.pages
     };
-    const jsonStr = JSON.stringify(exportData);
-    const bytes = new TextEncoder().encode(jsonStr);
+    const bytes = new TextEncoder().encode(JSON.stringify(exportData));
+    let payload = bytes;
+    let prefix = '';
+    if (typeof CompressionStream === 'function') {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+      const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+      if (compressed.length < bytes.length) {
+        payload = compressed;
+        prefix = 'z1_';
+      }
+    }
     let binary = '';
-    bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
-    const encoded = btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    payload.forEach((byte) => { binary += String.fromCharCode(byte); });
+    const encoded = prefix + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
     const url = new URL(window.location.href);
     url.search = '';
     url.searchParams.set('share', encoded);
@@ -1575,7 +1623,7 @@
           h('div', { class: 'collection-stuti-meta muted', text:
             `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}${viewLabel ? ' · ' + viewLabel : ''}` }),
           h('div', { class: 'collection-stuti-actions' },
-            whatsappShareButton(stuti, generateShareLink(stuti)),
+            whatsappShareButton(stuti),
             h('label', { class: 'collection-stuti-toggle' },
               checkbox,
               h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') }))));
@@ -1943,10 +1991,9 @@
     function draw() {
       list.replaceChildren();
       S.stutis.forEach(s => {
-        const shareUrl = generateShareLink(s);
         const buttons = [
           link(t('read'), '#/read?s=' + encodeURIComponent(s.id), 'small primary'),
-          whatsappShareButton(s, shareUrl),
+          whatsappShareButton(s),
           h('button', { class: 'btn small', type: 'button', text: ' ' + t('copy'), onclick: () => {
             const copy = clone(s);
             copy.id = uid();
@@ -1963,7 +2010,7 @@
         
         if (!s.isPrivate) {
           buttons.push(h('button', { class: 'btn small', type: 'button', text: ' ' + t('shareLink'), onclick: () => {
-            copyShareLink(shareUrl);
+            copyStutiShareLink(s);
           }}));
         }
         
@@ -1993,14 +2040,13 @@
     const list = h('div');
     
     function row(x) {
-      const shareUrl = generateShareLink(x);
       const authorText = (x.authorName && x.authorName !== 'Local User' && !x.isPrivate) ? t('by') + ' ' + x.authorName + ' · ' : '';
       const isFromCloud = ensureArray(x.collectionId).includes('cloud-collection');
       const isCustom = S.customStutis.some(s => s.id === x.id);
       
       const buttons = [
         link(t('read'), '#/read?s=' + encodeURIComponent(x.id), 'small primary'),
-        whatsappShareButton(x, shareUrl),
+        whatsappShareButton(x),
         h('button', { class: 'btn small', type: 'button', text: ' ' + t('copy'), onclick: () => {
           const copy = clone(x);
           copy.id = uid();
@@ -2014,7 +2060,7 @@
           draw();
         }}),
         !x.isPrivate ? h('button', { class: 'btn small', type: 'button', text: ' ' + t('shareLink'), onclick: () => {
-          copyShareLink(shareUrl);
+          copyStutiShareLink(x);
         }}) : null
       ];
 
