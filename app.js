@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '23';
+  const APP_VERSION = '24';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -74,6 +74,11 @@
       search: 'Search...',
       all: 'All',
       collections: 'Collections',
+      addToCollections: 'Add to collections',
+      chooseCollections: 'Choose collections',
+      addCommunityCopyDesc: 'A private copy stays in My Stutis. You can also add it to other collections.',
+      noOtherCollections: 'No other collections yet. This copy will still be saved in My Stutis.',
+      addedToCollections: 'Added to your collections.',
       noStutis: 'No stutis here yet.',
       noMatches: 'No matches.',
       noCollectionsYet: 'No collections yet.',
@@ -220,6 +225,11 @@
       search: 'खोजें...',
       all: 'सभी',
       collections: 'संग्रह',
+      addToCollections: 'संग्रहों में जोड़ें',
+      chooseCollections: 'संग्रह चुनें',
+      addCommunityCopyDesc: 'निजी कॉपी मेरी स्तुतियों में रहेगी। आप इसे अन्य संग्रहों में भी जोड़ सकते हैं।',
+      noOtherCollections: 'अभी कोई अन्य संग्रह नहीं है। कॉपी मेरी स्तुतियों में सहेजी जाएगी।',
+      addedToCollections: 'आपके संग्रहों में जोड़ दिया गया।',
       noStutis: 'यहां अभी कोई स्तुति नहीं है।',
       noMatches: 'कोई परिणाम नहीं मिला।',
       noCollectionsYet: 'अभी कोई संग्रह नहीं है।',
@@ -734,6 +744,72 @@
     );
     document.body.append(dialog);
     setTimeout(() => nameInput.focus(), 100);
+  }
+
+  function showCommunityCollectionDialog(stuti, onAdded = () => {}) {
+    const existingCopy = S.customStutis.find((item) => item.sourceCommunityId === stuti.id);
+    const destinations = editableCollections().filter((collection) => collection.id !== MY_STUTIS_COLLECTION_ID);
+    const selectedIds = new Set(ensureArray(existingCopy?.collectionId).filter((id) => id !== MY_STUTIS_COLLECTION_ID));
+    const options = destinations.map((collection) => {
+      const checkbox = h('input', {
+        type: 'checkbox',
+        checked: selectedIds.has(collection.id),
+        onchange: (event) => {
+          if (event.target.checked) selectedIds.add(collection.id);
+          else selectedIds.delete(collection.id);
+        }
+      });
+      return h('label', { class: 'collection-picker-option' },
+        checkbox,
+        h('span', { text: `${translateDisplay(collection.name)} (${stutisIn(collection.id).length})` }));
+    });
+    if (!options.length) {
+      options.push(h('p', { class: 'muted', text: t('noOtherCollections') }));
+    }
+
+    const dialog = h('div', {
+      class: 'dialog-backdrop',
+      onclick: (event) => {
+        if (event.target === dialog) close();
+      }
+    });
+    const close = () => dialog.remove();
+    const save = () => {
+      let copy = existingCopy;
+      if (!copy) {
+        copy = clone(stuti);
+        copy.id = uid();
+        copy.isPrivate = true;
+        copy.sourceCommunityId = stuti.id;
+        S.customStutis.push(copy);
+      }
+      copy.collectionId = [...new Set([MY_STUTIS_COLLECTION_ID, ...selectedIds])];
+      const savedCopy = S.stutis.find((item) => item.id === copy.id);
+      if (savedCopy && savedCopy !== copy) savedCopy.collectionId = copy.collectionId;
+      else if (!savedCopy) S.stutis.push(copy);
+      saveLocal();
+      close();
+      toast(t('addedToCollections'));
+      onAdded();
+    };
+    const myCollection = colOf(MY_STUTIS_COLLECTION_ID);
+    dialog.append(h('section', {
+      class: 'dialog-card',
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-label': t('chooseCollections')
+    },
+      h('h2', { text: t('chooseCollections') }),
+      h('p', { class: 'muted', text: t('addCommunityCopyDesc') }),
+      h('div', { class: 'collection-picker-list' },
+        h('label', { class: 'collection-picker-option' },
+          h('input', { type: 'checkbox', checked: true, disabled: true }),
+          h('span', { text: translateDisplay(myCollection?.name || MY_STUTIS_COLLECTION_NAME) })),
+        ...options),
+      h('div', { class: 'row dialog-actions' },
+        btn(t('cancel'), close, 'ghost'),
+        btn(t('save'), save, 'primary'))));
+    document.body.append(dialog);
   }
 
   function canDeleteCollection(collection) {
@@ -1624,6 +1700,9 @@
             `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}${viewLabel ? ' · ' + viewLabel : ''}` }),
           h('div', { class: 'collection-stuti-actions' },
             whatsappShareButton(stuti),
+            collectionId === CLOUD_COLLECTION_ID
+              ? btn(t('addToCollections'), () => showCommunityCollectionDialog(stuti, () => route()), 'small')
+              : null,
             h('label', { class: 'collection-stuti-toggle' },
               checkbox,
               h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') }))));
@@ -1999,6 +2078,7 @@
             copy.id = uid();
             copy.isPrivate = true;
             copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== CLOUD_COLLECTION_ID);
+            if (ensureArray(s.collectionId).includes(CLOUD_COLLECTION_ID)) copy.sourceCommunityId = s.id;
             addCollectionMembership(copy, MY_STUTIS_COLLECTION_ID);
             S.customStutis.push(copy);
             S.stutis.push(copy);
@@ -2041,7 +2121,7 @@
     
     function row(x) {
       const authorText = (x.authorName && x.authorName !== 'Local User' && !x.isPrivate) ? t('by') + ' ' + x.authorName + ' · ' : '';
-      const isFromCloud = ensureArray(x.collectionId).includes('cloud-collection');
+      const isFromCloud = ensureArray(x.collectionId).includes(CLOUD_COLLECTION_ID);
       const isCustom = S.customStutis.some(s => s.id === x.id);
       
       const buttons = [
@@ -2052,6 +2132,7 @@
           copy.id = uid();
           copy.isPrivate = true;
           copy.collectionId = ensureArray(copy.collectionId).filter(id => id !== CLOUD_COLLECTION_ID);
+          if (isFromCloud) copy.sourceCommunityId = x.id;
           addCollectionMembership(copy, MY_STUTIS_COLLECTION_ID);
           S.customStutis.push(copy);
           S.stutis.push(copy);
@@ -2059,6 +2140,12 @@
           toast('Copied to your library');
           draw();
         }}),
+        isFromCloud ? h('button', {
+          class: 'btn small',
+          type: 'button',
+          text: ' ' + t('addToCollections'),
+          onclick: () => showCommunityCollectionDialog(x, draw)
+        }) : null,
         !x.isPrivate ? h('button', { class: 'btn small', type: 'button', text: ' ' + t('shareLink'), onclick: () => {
           copyStutiShareLink(x);
         }}) : null

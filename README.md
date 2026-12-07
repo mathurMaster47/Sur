@@ -7,6 +7,7 @@ Sur is a browser-based devotional reading library. Build a reading sequence from
 - Create multiple collections and assign a stuti to one or more collections.
 - Organize stutis by category: Stuti, Aarti, Chalisa, Bhajan, Mantra, or Other.
 - Search the library and filter it by category.
+- Add private device copies of Community Library stutis to My Stutis and any personal collections.
 - Share public stutis with share links, or publish them through the configured Google Apps Script endpoint.
 - Keep every locally created, copied, or imported stuti in the protected “My Stutis” collection, alongside any other selected collections.
 - Move stutis and collections to the device-only “Deleted Items” collection, restore them with Undo or within 30 days, and keep stutis from deleted collections in “My Stutis.”

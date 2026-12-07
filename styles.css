@@ -185,6 +185,18 @@ body.reading #sequence-dock { bottom: var(--dock-lower-bar-height, 68px); }
   border-radius: var(--radius); box-shadow: 0 16px 48px #0006; }
 .dialog-card p { margin: 12px 0 0; color: var(--muted); overflow-wrap: anywhere; }
 .dialog-actions { justify-content: flex-end; margin-top: 18px; }
+.collection-picker-list { max-height: min(45vh, 360px); overflow-y: auto; margin: 12px 0; }
+.collection-picker-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 8px 0;
+  color: var(--text);
+  font-size: .95rem;
+}
+.collection-picker-option input { width: 24px; height: 24px; margin: 0; flex: none; }
+.collection-picker-option span { overflow-wrap: anywhere; }
 
 /* cropper modal */
 .modal h3 { color: var(--text); margin-bottom: 12px; }
