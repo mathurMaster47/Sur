@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '21';
+  const APP_VERSION = '22';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -95,6 +95,7 @@
       shareLink: 'Share Link',
       whatsappShare: 'Share on WhatsApp',
       shareLinkCopied: 'Share link copied.',
+      shareLinkInvalid: 'This share link is incomplete or invalid. Ask the sender to share it again.',
       copyLinkManually: 'Select the link and copy it.',
       exportJSON: 'Export JSON',
       importJSON: 'Import JSON',
@@ -238,6 +239,7 @@
       shareLink: 'लिंक साझा करें',
       whatsappShare: 'WhatsApp पर साझा करें',
       shareLinkCopied: 'साझा करने का लिंक कॉपी हो गया।',
+      shareLinkInvalid: 'यह साझा लिंक अधूरा या अमान्य है। भेजने वाले से इसे फिर से साझा करने को कहें।',
       copyLinkManually: 'लिंक चुनें और कॉपी करें।',
       exportJSON: 'JSON निर्यात',
       importJSON: 'JSON आयात',
@@ -1222,15 +1224,16 @@
   }
 
   function checkImportLink() {
-    const params = new URLSearchParams(window.location.search);
-    const sharedData = params.get('share');
+    const queryParams = new URLSearchParams(window.location.search);
+    const hashQuery = window.location.hash.includes('?')
+      ? window.location.hash.slice(window.location.hash.indexOf('?') + 1)
+      : '';
+    const sharedData = queryParams.get('share') || new URLSearchParams(hashQuery).get('share');
     if (sharedData) {
       try {
-        const base64 = sharedData.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
-        const binary = atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, '='));
-        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
-        const decoded = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-        if (decoded && decoded.title && decoded.pages) {
+        const decoded = decodeShareData(sharedData);
+        if (decoded && typeof decoded.title === 'string' && Array.isArray(decoded.pages)
+          && decoded.pages.length && decoded.pages.every((page) => page && typeof page.text === 'string')) {
           // Import as private local copy
           const imported = clone(decoded);
           imported.id = uid(); // Generate new ID
@@ -1247,13 +1250,32 @@
           route();
         } else {
           console.error('Invalid decoded data:', decoded);
-          toast('Invalid stuti data in link');
+          toast(t('shareLinkInvalid'));
         }
       } catch (e) {
         console.error('Import error:', e);
-        toast('Could not import from share link: ' + e.message);
+        toast(t('shareLinkInvalid'));
       }
     }
+  }
+
+  function decodeShareData(value) {
+    const raw = String(value);
+    const variants = [...new Set([raw.replace(/\s/g, ''), raw.replace(/ /g, '+')])];
+    let lastError = new Error('Invalid share data');
+    for (const variant of variants) {
+      const base64Url = variant.replace(/[^A-Za-z0-9_+\/-]/g, '');
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      if (!base64 || base64.length % 4 === 1) continue;
+      try {
+        const binary = atob(base64 + '='.repeat((4 - base64.length % 4) % 4));
+        const bytes = Uint8Array.from(binary, (character) => character.charCodeAt(0));
+        return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw lastError;
   }
 
   function generateShareLink(stuti) {
