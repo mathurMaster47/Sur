@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '25';
+  const APP_VERSION = '26';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -1356,8 +1356,9 @@
           saveLocalWithBackup();
           toast(`Imported "${decoded.title}" into your library!`);
           
-          // Clear the share parameter from URL
-          window.history.replaceState({}, document.title, window.location.pathname + '#/library');
+          // Remove the payload from the URL and open the imported stuti directly.
+          window.history.replaceState({}, document.title,
+            window.location.pathname + '#/read?s=' + encodeURIComponent(imported.id));
           route();
         } else {
           console.error('Invalid decoded data:', decoded);
@@ -1403,12 +1404,6 @@
   async function generateShareLink(stuti) {
     const url = new URL(window.location.href);
     url.search = '';
-    const isSeedStuti = window.SUR_SEED?.stutis?.some((item) => item.id === stuti.id) === true;
-    if (stuti.isPublic === true || isSeedStuti) {
-      url.hash = `/read?s=${encodeURIComponent(stuti.id)}`;
-      return url.toString();
-    }
-
     const exportData = {
       title: stuti.title,
       deity: stuti.deity,
