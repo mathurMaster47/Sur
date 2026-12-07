@@ -9,7 +9,8 @@ Sur is a browser-based devotional reading library. Build a reading sequence from
 - Search the library and filter it by category.
 - Share public stutis with share links, or publish them through the configured Google Apps Script endpoint.
 - Keep every locally created, copied, or imported stuti in the protected “My Stutis” collection, alongside any other selected collections.
-- Delete any collection except “My Stutis” and “Community Library”; stutis in a deleted collection are retained in “My Stutis.”
+- Move stutis and collections to the device-only “Deleted Items” collection, restore them with Undo or within 30 days, and keep stutis from deleted collections in “My Stutis.”
+- Share a stuti link through WhatsApp’s device-appropriate share flow.
 - Start with empty collections and save private stutis and preferences in this browser.
 
 The app is a static client-side site. User data is stored in browser local storage; cloud publishing requires the Google Apps Script endpoint configured in `app.js`.

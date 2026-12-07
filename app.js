@@ -10,10 +10,12 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '20';
+  const APP_VERSION = '21';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
+  const DELETED_ITEMS_COLLECTION_ID = 'deleted-items';
+  const TRASH_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
   const RETIRED_SAMPLE_IDS = new Set(['s-ganesh-1', 's-navratri-1', 's-rajbhog-1', 's-aarti-1']);
   const LANGS = [
     ['hi', 'Hindi', 'हिन्दी'], ['sa', 'Sanskrit', 'संस्कृत'], ['mr', 'Marathi', 'मराठी'],
@@ -88,8 +90,10 @@
       save: 'Save',
       cancel: 'Cancel',
       delete: 'Delete',
+      undo: 'Undo',
       copy: 'Copy',
       shareLink: 'Share Link',
+      whatsappShare: 'Share on WhatsApp',
       shareLinkCopied: 'Share link copied.',
       copyLinkManually: 'Select the link and copy it.',
       exportJSON: 'Export JSON',
@@ -107,13 +111,26 @@
       settings: 'Settings',
       createCollection: '+ Collection',
       enterCollectionName: 'Enter collection name',
-      deleteCollectionConfirm: 'Delete collection "{}"? Its stutis will remain in your library, and this collection will be removed from your sequence.',
+      deleteCollectionConfirm: 'Move collection "{}" to Deleted Items? Its stutis will stay in My Stutis. You can restore the collection for 30 days.',
+      deletedItems: 'Deleted Items',
+      deletedItemsCount: '{} items',
+      openDeletedItems: 'Open Deleted Items',
+      trashStuti: 'Stuti',
+      trashCollection: 'Collection',
+      restore: 'Restore',
+      deletedExpires: 'Permanently deleted in {} days',
+      stutiMovedToTrash: 'Stuti moved to Deleted Items.',
+      collectionMovedToTrash: 'Collection moved to Deleted Items.',
+      restoredFromTrash: 'Restored.',
+      trashEmpty: 'Nothing in Deleted Items.',
+      trashItemExpired: 'This item has expired from Deleted Items.',
       wholeCollection: 'Add all',
       wholeCollectionDesc: 'Whole collection · {} stutis',
       pages: 'page',
       pages_plural: 'pages',
       by: 'By',
-      deleteConfirm: 'Delete this stuti?',
+      deleteConfirm: 'Move this stuti to Deleted Items? You can restore it for 30 days.',
+      hideCommunityStutiConfirm: 'Hide this community stuti on this device for 30 days? It will not be deleted from the Community Library.',
       addFirst: 'Add something first',
       stuti: 'stuti',
       of: 'of',
@@ -216,8 +233,10 @@
       save: 'सहेजें',
       cancel: 'रद्द करें',
       delete: 'हटाएं',
+      undo: 'वापस लें',
       copy: 'कॉपी',
       shareLink: 'लिंक साझा करें',
+      whatsappShare: 'WhatsApp पर साझा करें',
       shareLinkCopied: 'साझा करने का लिंक कॉपी हो गया।',
       copyLinkManually: 'लिंक चुनें और कॉपी करें।',
       exportJSON: 'JSON निर्यात',
@@ -235,13 +254,26 @@
       settings: 'सेटिंग्स',
       createCollection: '+ संग्रह',
       enterCollectionName: 'संग्रह का नाम दर्ज करें',
-      deleteCollectionConfirm: 'क्या "{}" संग्रह हटाएँ? इसकी स्तुतियाँ लाइब्रेरी में रहेंगी और यह संग्रह आपके क्रम से हट जाएगा।',
+      deleteCollectionConfirm: '"{}" संग्रह को हटाए गए आइटम में भेजें? इसकी स्तुतियाँ मेरे स्तुति संग्रह में रहेंगी। संग्रह 30 दिनों तक वापस पाया जा सकता है।',
+      deletedItems: 'हटाए गए आइटम',
+      deletedItemsCount: '{} आइटम',
+      openDeletedItems: 'हटाए गए आइटम खोलें',
+      trashStuti: 'स्तुति',
+      trashCollection: 'संग्रह',
+      restore: 'वापस लाएँ',
+      deletedExpires: '{} दिनों में स्थायी रूप से हटेगा',
+      stutiMovedToTrash: 'स्तुति हटाए गए आइटम में भेजी गई।',
+      collectionMovedToTrash: 'संग्रह हटाए गए आइटम में भेजा गया।',
+      restoredFromTrash: 'वापस लाया गया।',
+      trashEmpty: 'हटाए गए आइटम खाली हैं।',
+      trashItemExpired: 'यह आइटम हटाए गए आइटम से स्थायी रूप से हट चुका है।',
       wholeCollection: 'सब जोड़ें',
       wholeCollectionDesc: 'पूरा संग्रह · {} स्तुतियाँ',
       pages: 'पेज',
       pages_plural: 'पेज',
       by: 'द्वारा',
-      deleteConfirm: 'इस स्तुति को हटाएं?',
+      deleteConfirm: 'इस स्तुति को हटाए गए आइटम में भेजें? इसे 30 दिनों तक वापस पाया जा सकता है।',
+      hideCommunityStutiConfirm: 'इस सामुदायिक स्तुति को 30 दिनों के लिए केवल इस डिवाइस से छिपाएँ? यह सामुदायिक लाइब्रेरी से नहीं हटेगी।',
       addFirst: 'पहले कुछ जोड़ें',
       stuti: 'स्तुति',
       of: 'में से',
@@ -296,6 +328,7 @@
   };
 
   const KNOWN_TRANSLATIONS = {
+    'Deleted Items': 'हटाए गए आइटम',
     'Stuti': 'स्तुति',
     'Aarti': 'आरती',
     'Chalisa': 'चालीसा',
@@ -486,13 +519,27 @@
   const btn = (label, onclick, cls) => h('button', { class: 'btn ' + (cls || ''), type: 'button', onclick, text: label });
   const link = (label, href, cls) => h('a', { class: 'btn ' + (cls || ''), href, text: label });
 
-  function toast(msg) {
-    const t = h('div', { class: 'toast', text: msg });
-    t.setAttribute('role', 'status');
-    t.setAttribute('aria-live', 'polite');
+  function toast(msg, action = null) {
+    let timer;
+    const dismiss = () => {
+      clearTimeout(timer);
+      t.classList.remove('show');
+      setTimeout(() => t.remove(), 300);
+    };
+    const t = h('div', { class: 'toast', role: 'status', 'aria-live': 'polite' },
+      h('span', { text: msg }),
+      action ? h('button', {
+        class: 'toast-action',
+        type: 'button',
+        text: action.label,
+        onclick: () => {
+          dismiss();
+          action.onClick();
+        }
+      }) : null);
     document.body.append(t);
     setTimeout(() => t.classList.add('show'), 10);
-    setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, 2400);
+    timer = setTimeout(dismiss, action ? 6000 : 2400);
   }
 
   function showConfirmDialog(message, onConfirm) {
@@ -555,6 +602,28 @@
       console.warn('Could not copy share link:', error);
       showShareLinkDialog(url);
     }
+  }
+
+  function whatsappShareButton(stuti, shareUrl) {
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    icon.classList.add('whatsapp-icon');
+    const bubble = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    bubble.setAttribute('d', 'M12 2a10 10 0 0 0-8.7 15L2 22l5.2-1.4A10 10 0 1 0 12 2Z');
+    const phone = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    phone.setAttribute('d', 'M7.4 8.2c.4 3.6 4.8 8 8.4 8.4l1.2-1.5-2.2-1.1-1.2.9a8.4 8.4 0 0 1-3.3-3.3l.9-1.2-1.1-2.2Z');
+    icon.append(bubble, phone);
+    const message = `${translateDisplay(stuti.title)}\n${shareUrl}`;
+    return h('a', {
+      class: 'btn small icon-button whatsapp-share',
+      href: `https://wa.me/?text=${encodeURIComponent(message)}`,
+      target: '_blank',
+      rel: 'noopener noreferrer',
+      title: t('whatsappShare'),
+      'aria-label': t('whatsappShare')
+    }, icon);
   }
 
   function showShareLinkDialog(url) {
@@ -638,7 +707,9 @@
   }
 
   function canDeleteCollection(collection) {
-    return collection.id !== MY_STUTIS_COLLECTION_ID && collection.id !== CLOUD_COLLECTION_ID;
+    return collection.id !== MY_STUTIS_COLLECTION_ID
+      && collection.id !== CLOUD_COLLECTION_ID
+      && collection.id !== DELETED_ITEMS_COLLECTION_ID;
   }
 
   function deleteCollection(collection, onDeleted = () => {}) {
@@ -646,6 +717,23 @@
     const message = t('deleteCollectionConfirm').replace('{}', translateDisplay(collection.name));
     showConfirmDialog(message, () => {
       const containedStutiIds = new Set(stutisIn(collection.id).map((stuti) => stuti.id));
+      const membershipIds = [...new Set([...S.stutis, ...S.customStutis]
+        .filter((stuti) => ensureArray(stuti.collectionId).includes(collection.id))
+        .map((stuti) => stuti.id))];
+      const pathEntries = S.path
+        .map((step, index) => ({ step, index }))
+        .filter(({ step }) => step.type === 'collection' && step.id === collection.id)
+        .map(({ step, index }) => ({ step: clone(step), index }));
+      const trashEntry = {
+        trashId: uid(),
+        type: 'collection',
+        item: clone(collection),
+        deletedAt: Date.now(),
+        collectionIndex: S.collections.findIndex((item) => item.id === collection.id),
+        membershipIds,
+        pathEntries
+      };
+      S.trash.push(trashEntry);
       S.collections = S.collections.filter((item) => item.id !== collection.id);
       ensureMyStutisCollection(S.collections);
       const customStutiIds = new Set(S.customStutis.map((stuti) => stuti.id));
@@ -666,8 +754,53 @@
       S.path = S.path.filter((step) => step.type !== 'collection' || step.id !== collection.id);
       cleanPath();
       saveLocal();
+      scheduleTrashPurge();
       renderSequenceDock();
-      toast(`Deleted collection: ${collection.name}`);
+      toast(t('collectionMovedToTrash'), {
+        label: t('undo'),
+        onClick: () => {
+          if (restoreTrashItem(trashEntry.trashId)) route();
+        }
+      });
+      onDeleted();
+    });
+  }
+
+  function deleteStuti(stuti, onDeleted = () => {}) {
+    const isFromCloud = ensureArray(stuti.collectionId).includes(CLOUD_COLLECTION_ID);
+    const message = t(isFromCloud ? 'hideCommunityStutiConfirm' : 'deleteConfirm');
+    showConfirmDialog(message, () => {
+      const stutiIndex = S.stutis.findIndex((item) => item.id === stuti.id);
+      const customIndex = S.customStutis.findIndex((item) => item.id === stuti.id);
+      const pathEntries = S.path
+        .map((step, index) => ({ step, index }))
+        .filter(({ step }) => step.type === 'stuti' && step.id === stuti.id)
+        .map(({ step, index }) => ({ step: clone(step), index }));
+      const trashEntry = {
+        trashId: uid(),
+        type: 'stuti',
+        item: clone(stuti),
+        deletedAt: Date.now(),
+        stutiIndex,
+        customIndex,
+        wasCustom: customIndex >= 0,
+        pathEntries
+      };
+      S.trash.push(trashEntry);
+      S.customStutis = S.customStutis.filter((item) => item.id !== stuti.id);
+      S.deletedSeedIds = [...new Set([...S.deletedSeedIds, stuti.id])];
+      S.stutis = S.stutis.filter((item) => item.id !== stuti.id);
+      S.path = S.path.filter((step) => step.type !== 'stuti' || step.id !== stuti.id);
+      cleanPath();
+      saveLocal();
+      scheduleTrashPurge();
+      renderSequenceDock();
+      toast(t('stutiMovedToTrash'), {
+        label: t('undo'),
+        onClick: () => {
+          if (restoreTrashItem(trashEntry.trashId)) route();
+        }
+      });
       onDeleted();
     });
   }
@@ -683,6 +816,23 @@
     return collection;
   }
 
+  function ensureDeletedItemsCollection(collections) {
+    let collection = collections.find((item) => item.id === DELETED_ITEMS_COLLECTION_ID);
+    if (!collection) {
+      collection = { id: DELETED_ITEMS_COLLECTION_ID, name: 'Deleted Items', builtin: true };
+      collections.push(collection);
+    }
+    collection.name = 'Deleted Items';
+    collection.builtin = true;
+    return collection;
+  }
+
+  function purgeExpiredTrash() {
+    const previousCount = S.trash.length;
+    S.trash = S.trash.filter((item) => Date.now() - Number(item.deletedAt) < TRASH_RETENTION_MS);
+    return S.trash.length !== previousCount;
+  }
+
   function addCollectionMembership(stuti, collectionId) {
     stuti.collectionId = [...new Set([...ensureArray(stuti.collectionId), collectionId])];
   }
@@ -691,13 +841,18 @@
   function fresh() {
     const seed = clone(window.SUR_SEED || { collections: [], stutis: [] });
     ensureMyStutisCollection(seed.collections);
+    ensureDeletedItemsCollection(seed.collections);
     return {
-      v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], path: [], pos: null,
+      v: 1, collections: seed.collections, stutis: seed.stutis, customStutis: [], deletedSeedIds: [], trash: [], path: [], pos: null,
       settings: { view: 'both', size: 24, theme: 'light', style: 'standard', uiLang: 'en', sequenceDockHidden: false, readerControlsHidden: false, collectionMenuHidden: false }
     };
   }
 
+  let expiredTrashOnLoad = false;
   let S = loadLocal();
+  let trashPurgeTimer = null;
+  if (expiredTrashOnLoad) saveLocal();
+  scheduleTrashPurge();
 
   function loadLocal() {
     try {
@@ -711,7 +866,16 @@
         d.stutis = Array.isArray(d.stutis) ? d.stutis : [];
         d.customStutis = Array.isArray(d.customStutis) ? d.customStutis : [];
         d.deletedSeedIds = Array.isArray(d.deletedSeedIds) ? d.deletedSeedIds : [];
+        d.trash = Array.isArray(d.trash) ? d.trash.filter((item) => item
+          && typeof item.trashId === 'string'
+          && ['stuti', 'collection'].includes(item.type)
+          && item.item
+          && Number.isFinite(Number(item.deletedAt))) : [];
         ensureMyStutisCollection(d.collections);
+        ensureDeletedItemsCollection(d.collections);
+        const unexpiredTrash = d.trash.filter((item) => Date.now() - Number(item.deletedAt) < TRASH_RETENTION_MS);
+        expiredTrashOnLoad = unexpiredTrash.length !== d.trash.length;
+        d.trash = unexpiredTrash;
         const customStutiIds = new Set(d.customStutis.map((stuti) => stuti.id));
         d.customStutis.forEach((stuti) => addCollectionMembership(stuti, MY_STUTIS_COLLECTION_ID));
         d.stutis.forEach((stuti) => {
@@ -728,6 +892,68 @@
       }
     } catch (e) {}
     return fresh();
+  }
+
+  function scheduleTrashPurge() {
+    clearTimeout(trashPurgeTimer);
+    if (!S.trash.length) return;
+    const expiresAt = Math.min(...S.trash.map((item) => Number(item.deletedAt) + TRASH_RETENTION_MS));
+    const delay = Math.max(0, Math.min(expiresAt - Date.now(), 2147483647));
+    trashPurgeTimer = setTimeout(() => {
+      if (purgeExpiredTrash()) {
+        saveLocal();
+        if (location.hash.includes(DELETED_ITEMS_COLLECTION_ID)) route();
+      }
+      scheduleTrashPurge();
+    }, delay);
+  }
+
+  function restoreTrashItem(trashId) {
+    const trashIndex = S.trash.findIndex((item) => item.trashId === trashId);
+    if (trashIndex < 0) return false;
+    const entry = S.trash[trashIndex];
+    if (Date.now() - Number(entry.deletedAt) >= TRASH_RETENTION_MS) {
+      S.trash.splice(trashIndex, 1);
+      saveLocal();
+      scheduleTrashPurge();
+      toast(t('trashItemExpired'));
+      return false;
+    }
+
+    if (entry.type === 'stuti') {
+      if (stutiOf(entry.item.id)) return false;
+      const stutiIndex = Math.max(0, Math.min(Number(entry.stutiIndex) || 0, S.stutis.length));
+      S.stutis.splice(stutiIndex, 0, clone(entry.item));
+      if (entry.wasCustom && !S.customStutis.some((stuti) => stuti.id === entry.item.id)) {
+        const customIndex = Math.max(0, Math.min(Number(entry.customIndex) || 0, S.customStutis.length));
+        S.customStutis.splice(customIndex, 0, clone(entry.item));
+      }
+      S.deletedSeedIds = S.deletedSeedIds.filter((id) => id !== entry.item.id);
+    } else if (entry.type === 'collection') {
+      if (colOf(entry.item.id)) return false;
+      const collectionIndex = Math.max(0, Math.min(Number(entry.collectionIndex) || 0, S.collections.length));
+      S.collections.splice(collectionIndex, 0, clone(entry.item));
+      const membershipIds = new Set(Array.isArray(entry.membershipIds) ? entry.membershipIds : []);
+      [...S.stutis, ...S.customStutis].forEach((stuti) => {
+        if (membershipIds.has(stuti.id)) addCollectionMembership(stuti, entry.item.id);
+      });
+    } else {
+      return false;
+    }
+
+    S.trash.splice(trashIndex, 1);
+    const pathEntries = Array.isArray(entry.pathEntries) ? entry.pathEntries.slice()
+      .sort((a, b) => Number(a.index) - Number(b.index)) : [];
+    pathEntries.forEach(({ step, index }) => {
+      if (step && Number.isFinite(Number(index))) {
+        S.path.splice(Math.max(0, Math.min(Number(index), S.path.length)), 0, clone(step));
+      }
+    });
+    cleanPath();
+    saveLocal();
+    scheduleTrashPurge();
+    renderSequenceDock();
+    return true;
   }
 
   function saveLocal() {
@@ -1053,7 +1279,7 @@
   
   function cleanPath() {
     S.path = S.path.filter((st) => st.type === 'collection'
-      ? S.collections.some((c) => c.id === st.id)
+      ? st.id !== DELETED_ITEMS_COLLECTION_ID && S.collections.some((c) => c.id === st.id)
       : S.stutis.some((x) => x.id === st.id));
   }
 
@@ -1072,7 +1298,8 @@
     ? S.stutis.filter(isPublicStuti)
     : S.stutis.filter((x) => ensureArray(x.collectionId).includes(cid));
   const collectionsOf = (stuti) => ensureArray(stuti.collectionId).map(colOf).filter(Boolean);
-  const editableCollections = () => S.collections.filter((c) => c.id !== 'cloud-collection');
+  const editableCollections = () => S.collections.filter((c) => c.id !== CLOUD_COLLECTION_ID
+    && c.id !== DELETED_ITEMS_COLLECTION_ID);
   function ensureCloudCollection() {
     let collection = S.collections.find((item) => item.id === CLOUD_COLLECTION_ID);
     if (!collection) {
@@ -1200,8 +1427,12 @@
     const collections = S.collections;
     const grid = h('div', { class: 'collection-grid' },
       collections.map((collection) => {
-        const count = stutisIn(collection.id).length;
-        const countText = count === 1
+        const count = collection.id === DELETED_ITEMS_COLLECTION_ID
+          ? S.trash.length
+          : stutisIn(collection.id).length;
+        const countText = collection.id === DELETED_ITEMS_COLLECTION_ID
+          ? t('deletedItemsCount').replace('{}', count)
+          : count === 1
           ? t('stutiCountSingular').replace('{}', count)
           : t('stutiCount').replace('{}', count);
         const tile = h('a', {
@@ -1241,11 +1472,54 @@
         grid)));
   }
 
+  function viewDeletedItems(app) {
+    if (purgeExpiredTrash()) saveLocal();
+    scheduleTrashPurge();
+    const list = h('div', { class: 'deleted-items-list' });
+
+    function draw() {
+      const entries = S.trash.slice().sort((a, b) => Number(b.deletedAt) - Number(a.deletedAt));
+      if (!entries.length) {
+        list.replaceChildren(h('p', { class: 'muted card', text: t('trashEmpty') }));
+        return;
+      }
+      list.replaceChildren(...entries.map((entry) => {
+        const isStuti = entry.type === 'stuti';
+        const title = isStuti ? entry.item.title : entry.item.name;
+        const daysLeft = Math.max(0, Math.ceil(
+          (Number(entry.deletedAt) + TRASH_RETENTION_MS - Date.now()) / (24 * 60 * 60 * 1000)
+        ));
+        return h('section', { class: 'card deleted-item' },
+          h('div', { class: 'deleted-item-info' },
+            h('b', { text: `${t(isStuti ? 'trashStuti' : 'trashCollection')}: ${translateDisplay(title)}` }),
+            h('span', { class: 'muted', text: t('deletedExpires').replace('{}', daysLeft) })),
+          btn(t('restore'), () => {
+            if (restoreTrashItem(entry.trashId)) {
+              toast(t('restoredFromTrash'));
+              draw();
+            }
+          }, 'small'));
+      }));
+    }
+
+    app.append(h('div', { class: 'screen' },
+      renderLangToggle(),
+      h('div', { class: 'row between' },
+        h('h1', { text: t('deletedItems') }),
+        link(t('backHome'), '#/', 'small ghost')),
+      list));
+    draw();
+  }
+
   function viewCollection(app, collectionId) {
     const collection = colOf(collectionId);
     if (!collection) {
       toast('Collection not found');
       location.hash = '#/';
+      return;
+    }
+    if (collectionId === DELETED_ITEMS_COLLECTION_ID) {
+      viewDeletedItems(app);
       return;
     }
 
@@ -1278,9 +1552,11 @@
           link(translateDisplay(stuti.title), readHref, 'collection-stuti-title'),
           h('div', { class: 'collection-stuti-meta muted', text:
             `${categoryName(stuti.category || 'stuti')} · ${langName(stuti.lang)} · ${stuti.pages.length} ${stuti.pages.length === 1 ? t('pages') : t('pages_plural')}${viewLabel ? ' · ' + viewLabel : ''}` }),
-          h('label', { class: 'collection-stuti-toggle' },
-            checkbox,
-            h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') })));
+          h('div', { class: 'collection-stuti-actions' },
+            whatsappShareButton(stuti, generateShareLink(stuti)),
+            h('label', { class: 'collection-stuti-toggle' },
+              checkbox,
+              h('span', { text: included ? t('removeFromYourSur') : t('addToYourSur') }))));
       }));
     }
 
@@ -1455,7 +1731,7 @@
     function renderAdd() {
       addBox.replaceChildren(h('h2', { text: t('addToSequence') }),
         h('p', { class: 'muted', text: t('addToSequenceDesc') }));
-      S.collections.forEach((c) => {
+      S.collections.filter((c) => c.id !== DELETED_ITEMS_COLLECTION_ID).forEach((c) => {
         const items = stutisIn(c.id);
         addBox.append(h('details', null,
           h('summary', null,
@@ -1648,6 +1924,7 @@
         const shareUrl = generateShareLink(s);
         const buttons = [
           link(t('read'), '#/read?s=' + encodeURIComponent(s.id), 'small primary'),
+          whatsappShareButton(s, shareUrl),
           h('button', { class: 'btn small', type: 'button', text: ' ' + t('copy'), onclick: () => {
             const copy = clone(s);
             copy.id = uid();
@@ -1701,6 +1978,7 @@
       
       const buttons = [
         link(t('read'), '#/read?s=' + encodeURIComponent(x.id), 'small primary'),
+        whatsappShareButton(x, shareUrl),
         h('button', { class: 'btn small', type: 'button', text: ' ' + t('copy'), onclick: () => {
           const copy = clone(x);
           copy.id = uid();
@@ -1722,31 +2000,12 @@
         buttons.push(link(t('edit'), '#/edit/' + encodeURIComponent(x.id), 'small'));
       }
       
-      if (!isFromCloud || sudoMode) {
-        buttons.push(h('button', { class: 'btn small danger', type: 'button', text: t('delete'), onclick: () => {
-          const confirmation = isFromCloud
-            ? 'Hide this cloud stuti from this device? This will not delete its row from Google Sheets.'
-            : t('deleteConfirm');
-          showConfirmDialog(confirmation, () => {
-            if (isCustom) {
-              S.customStutis = S.customStutis.filter(s => s.id !== x.id);
-            }
-            
-            if (!isCustom || isFromCloud || !x.isPrivate) {
-              if (!S.deletedSeedIds.includes(x.id)) {
-                S.deletedSeedIds.push(x.id);
-              }
-            }
-            
-            S.stutis = S.stutis.filter(s => s.id !== x.id);
-            S.path = S.path.filter(st => st.id !== x.id);
-            saveLocal();
-            renderSequenceDock();
-            toast(isFromCloud ? 'Cloud stuti hidden on this device' : 'Stuti deleted');
-            draw();
-          });
-        }}));
-      }
+      buttons.push(h('button', {
+        class: 'btn small danger',
+        type: 'button',
+        text: t('delete'),
+        onclick: () => deleteStuti(x, draw)
+      }));
       
       return h('div', { class: 'item' },
         h('div', { class: 'name' },
@@ -1758,6 +2017,14 @@
       const term = q.value.trim().toLowerCase();
       const category = categoryFilter.value;
       list.replaceChildren();
+      let renderedCollections = 0;
+      const deletedCount = S.trash.length;
+      list.append(h('section', { class: 'card deleted-items-entry' },
+        h('div', { class: 'row between' },
+          h('div', {},
+            h('h3', { text: t('deletedItems') }),
+            h('p', { class: 'muted', text: t('deletedItemsCount').replace('{}', deletedCount) })),
+          link(t('openDeletedItems'), '#/collection/' + DELETED_ITEMS_COLLECTION_ID, 'small ghost'))));
       editableCollections().concat(S.collections.filter((c) => c.id === 'cloud-collection')).forEach((c) => {
         let items = stutisIn(c.id);
         if (category) items = items.filter((s) => (s.category || 'stuti') === category);
@@ -1775,8 +2042,9 @@
         list.append(h('section', { class: 'card' },
           h('div', { class: 'row between' }, h('h3', { text: translateDisplay(c.name) }), headerButtons),
           items.length ? items.map(row) : h('p', { class: 'muted', text: t('noStutis') })));
+        renderedCollections++;
       });
-      if (!list.children.length) list.append(h('p', { class: 'muted', text: term || category ? t('noMatches') : t('noCollectionsYet') }));
+      if (!renderedCollections) list.append(h('p', { class: 'muted', text: term || category ? t('noMatches') : t('noCollectionsYet') }));
     }
     q.addEventListener('input', draw);
     categoryFilter.addEventListener('change', draw);

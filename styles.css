@@ -160,8 +160,18 @@ body.reading #sequence-dock { bottom: var(--dock-lower-bar-height, 68px); }
 
 /* toast */
 .toast { position: fixed; left: 50%; bottom: 90px; transform: translate(-50%, 20px); background: #000c; color: #fff;
-  padding: 10px 16px; border-radius: 999px; opacity: 0; transition: .25s; z-index: 20; max-width: 90vw; font-size: .9rem; }
+  padding: 8px 12px 8px 16px; border-radius: 999px; opacity: 0; transition: .25s; z-index: 20; max-width: 90vw;
+  display: flex; align-items: center; gap: 12px; font-size: .9rem; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast-action { border: 0; padding: 6px 8px; background: transparent; color: #ffd08a; font: inherit; font-weight: 700; cursor: pointer; }
+.icon-button { min-width: 44px; padding-right: 10px !important; padding-left: 10px !important; }
+.whatsapp-icon { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.whatsapp-share { color: var(--text); }
+.deleted-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.deleted-item-info { display: flex; flex-direction: column; min-width: 0; }
+.deleted-item-info b { overflow-wrap: anywhere; }
+.deleted-items-list { margin-top: 12px; }
+.deleted-items-entry .muted { margin: 4px 0 0; }
 .dialog-backdrop { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
   padding: 16px; background: rgba(0, 0, 0, .62); }
 .dialog-card { width: min(440px, 100%); padding: 20px; background: var(--card); border: 1px solid var(--line);
@@ -301,14 +311,21 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
   text-underline-offset: 3px;
 }
 .collection-stuti-meta { grid-column: 1; font-size: .9rem; }
-.collection-stuti-toggle {
+.collection-stuti-actions {
   grid-column: 2;
   grid-row: 1 / span 2;
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  max-width: 150px;
-  min-height: 48px;
+  gap: 4px;
+}
+.collection-stuti-toggle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  max-width: 120px;
+  min-height: 44px;
   margin: 0;
   color: var(--text);
   font-size: .9rem;
