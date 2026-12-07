@@ -334,16 +334,18 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
   grid-column: 2;
   grid-row: 1 / span 2;
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
+  white-space: nowrap;
 }
 .collection-stuti-toggle {
   display: flex;
-  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  flex-direction: row;
   align-items: center;
-  gap: 5px;
-  max-width: 120px;
+  gap: 6px;
   min-height: 44px;
   margin: 0;
   color: var(--text);
@@ -351,7 +353,22 @@ body { background-image: linear-gradient(180deg, color-mix(in srgb, var(--bg) 94
   line-height: 1.25;
   cursor: pointer;
 }
-.collection-stuti-toggle input { width: 26px; height: 26px; margin: 0; flex: none; }
+.collection-stuti-toggle input { width: 24px; height: 24px; margin: 0; flex: none; }
+.collection-stuti-toggle span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.collection-stuti-actions .btn.small.icon-button.whatsapp-share {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+}
+.collection-picker-trigger {
+  flex: 0 0 auto;
+  min-height: 36px !important;
+  padding: 5px 8px !important;
+  font-size: .8rem !important;
+  white-space: nowrap;
+}
 .collection-empty { padding: 20px 14px; border-radius: var(--radius); background: var(--card); }
 
 body { font-size: 17px; line-height: 1.6; }
@@ -404,8 +421,10 @@ button, a, summary { touch-action: manipulation; }
   .collection-grid { gap: 10px; }
   .collection-tile { min-height: 104px; padding: 14px !important; }
   .collection-tile-title { font-size: 1.02rem; }
-  .collection-stuti-card { gap: 4px 8px; padding: 12px; }
-  .collection-stuti-toggle { max-width: 122px; font-size: .84rem; }
+  .collection-stuti-card { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 12px; }
+  .collection-stuti-actions { grid-column: 1; grid-row: auto; width: 100%; gap: 6px; }
+  .collection-stuti-toggle { font-size: .84rem; }
+  .collection-picker-trigger { padding-right: 6px !important; padding-left: 6px !important; }
   .card { padding: 16px; margin: 12px 0; }
   .item .name { flex: 1 1 100%; }
   .item > .btn { flex: 1 1 calc(50% - 8px); }

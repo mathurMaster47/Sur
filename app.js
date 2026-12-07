@@ -10,7 +10,7 @@
   const KEY = 'sur.v1';
   // App release version. Shown in the footer of the Settings page.
   // On each release, bump this AND the CACHE name in sw.js so users get fresh assets.
-  const APP_VERSION = '24';
+  const APP_VERSION = '25';
   const CLOUD_COLLECTION_ID = 'cloud-collection';
   const MY_STUTIS_COLLECTION_ID = 'c-mine';
   const MY_STUTIS_COLLECTION_NAME = 'My Stutis · मेरी स्तुतियाँ';
@@ -99,6 +99,7 @@
       copy: 'Copy',
       shareLink: 'Share Link',
       whatsappShare: 'Share on WhatsApp',
+      whatsappShareMessage: 'Come to Sur and read this stuti: {}',
       shareLinkCopied: 'Share link copied.',
       shareLinkInvalid: 'This share link is incomplete or invalid. Ask the sender to share it again.',
       shareLinkUnsupported: 'This share link needs a newer browser. Update your browser and try again.',
@@ -250,6 +251,7 @@
       copy: 'कॉपी',
       shareLink: 'लिंक साझा करें',
       whatsappShare: 'WhatsApp पर साझा करें',
+      whatsappShareMessage: 'सुर पर आएँ और यह स्तुति पढ़ें: {}',
       shareLinkCopied: 'साझा करने का लिंक कॉपी हो गया।',
       shareLinkInvalid: 'यह साझा लिंक अधूरा या अमान्य है। भेजने वाले से इसे फिर से साझा करने को कहें।',
       shareLinkUnsupported: 'इस साझा लिंक के लिए नया ब्राउज़र चाहिए। कृपया अपना ब्राउज़र अपडेट करें।',
@@ -632,7 +634,7 @@
   async function shareStutiOnWhatsApp(stuti, popup) {
     try {
       const shareUrl = await generateShareLink(stuti);
-      const message = `${translateDisplay(stuti.title)}\n${shareUrl}`;
+      const message = `${t('whatsappShareMessage').replace('{}', translateDisplay(stuti.title))}\n${shareUrl}`;
       const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
       if (popup) popup.location.replace(whatsappUrl);
       else window.location.href = whatsappUrl;
@@ -1263,6 +1265,11 @@
       return false;
     } finally {
       isFetchingCloud = false;
+      const routeQuery = location.hash.includes('?')
+        ? location.hash.slice(location.hash.indexOf('?') + 1)
+        : '';
+      const requestedStutiId = new URLSearchParams(routeQuery).get('s');
+      if (requestedStutiId && !stutiOf(requestedStutiId)) route();
     }
   }
 
@@ -1394,6 +1401,14 @@
   }
 
   async function generateShareLink(stuti) {
+    const url = new URL(window.location.href);
+    url.search = '';
+    const isSeedStuti = window.SUR_SEED?.stutis?.some((item) => item.id === stuti.id) === true;
+    if (stuti.isPublic === true || isSeedStuti) {
+      url.hash = `/read?s=${encodeURIComponent(stuti.id)}`;
+      return url.toString();
+    }
+
     const exportData = {
       title: stuti.title,
       deity: stuti.deity,
@@ -1416,8 +1431,6 @@
     let binary = '';
     payload.forEach((byte) => { binary += String.fromCharCode(byte); });
     const encoded = prefix + btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    const url = new URL(window.location.href);
-    url.search = '';
     url.searchParams.set('share', encoded);
     url.hash = '/library';
     return url.toString();
@@ -1701,7 +1714,14 @@
           h('div', { class: 'collection-stuti-actions' },
             whatsappShareButton(stuti),
             collectionId === CLOUD_COLLECTION_ID
-              ? btn(t('addToCollections'), () => showCommunityCollectionDialog(stuti, () => route()), 'small')
+              ? h('button', {
+                class: 'btn small collection-picker-trigger',
+                type: 'button',
+                text: t('collections'),
+                title: t('addToCollections'),
+                'aria-label': t('addToCollections'),
+                onclick: () => showCommunityCollectionDialog(stuti, () => route())
+              })
               : null,
             h('label', { class: 'collection-stuti-toggle' },
               checkbox,
@@ -1917,7 +1937,15 @@
     const single = params.get('s');
     const queue = single ? [stutiOf(single)].filter(Boolean) : buildQueue();
     if (!queue.length) {
-      app.append(h('div', { class: 'screen' }, renderLangToggle(), h('h1', { text: t('nothingToRead') }), link(t('buildSur'), '#/path', 'primary')));
+      const loading = single && isFetchingCloud;
+      app.append(h('div', { class: 'screen' },
+        renderLangToggle(),
+        h(loading ? 'p' : 'h1', {
+          class: loading ? 'muted' : '',
+          text: loading ? t('updatingCloud') : t('nothingToRead'),
+          'aria-live': loading ? 'polite' : null
+        }),
+        loading ? null : link(t('buildSur'), '#/path', 'primary')));
       return;
     }
     document.body.classList.add('reading');
@@ -2555,7 +2583,7 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  // Initial immediate route render so app opens with zero delay, then init cloud
-  route();
+  // Start cloud loading first so direct community links can show a loading state.
   initCloud();
+  route();
 })();
